@@ -76,8 +76,8 @@
     const g = $('.geo');
     const pl = M.net.pl; let d = 'M'; for (let i = 0; i < pl.length; i += 2) d += pl[i] / 2 + ' ' + pl[i + 1] / 2 + 'L';
     S('path', { d: d.slice(0, -1) + 'Z', class: 'kraj' }, g);
-    let a = ''; M.ed.forEach((e, i) => { const s = 'M' + M.pts[i].map(p => p[0] + ' ' + p[1]).join('L'); if (e[3] >= 95) a += s; });
-    S('path', { d: a, class: 'lin gl' }, g); S('path', { d: '', class: 'tr0' }, g); S('path', { d: '', class: 'tr' }, g);
+    let a = '', b = ''; M.ed.forEach((e, i) => { const s = 'M' + M.pts[i].map(p => p[0] + ' ' + p[1]).join('L'); if (e[3] >= 95) a += s; else b += s; });
+    S('path', { d: b, class: 'lin bo' }, g); S('path', { d: a, class: 'lin gl' }, g); S('path', { d: '', class: 'tr0' }, g); S('path', { d: '', class: 'tr' }, g);
     el.querySelector('.mp-btns').addEventListener('click', e => { const b = e.target.closest('button'); if (b) klik(b.dataset.m); });
     gesty($('.mp-map'));
     $('.ov').addEventListener('click', e => { const t = e.target.closest('[data-id]'); if (t && !ruch.moved) wybierz(t.dataset.id); });

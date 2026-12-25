@@ -18,6 +18,7 @@ input:focus-visible, button:focus-visible, .pl:focus-within { outline: 4px solid
 .mp-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; }
 .mp .kraj { fill: var(--m1); stroke: #2c5a62; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .mp .lin { fill: none; stroke: #4d8c98; stroke-width: 1.7; opacity: .75; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.mp .lin.bo { stroke: #35656f; stroke-width: 1; opacity: .6; }
 .mp .tr, .mp .tr0 { fill: none; stroke-width: 4; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; } .mp .tr0 { opacity: .35; }
 .mp .mi text { fill: #a9c4c6; font-weight: 500; paint-order: stroke; stroke: var(--m1); stroke-width: 3px; } .mp .mi circle { fill: #a9c4c6; }
 .mp-svg text { font-family: var(--font-body); }
