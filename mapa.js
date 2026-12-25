@@ -7,7 +7,7 @@
   const MIASTA = ['Warszawa', 'Kraków', 'Łódź', 'Wrocław', 'Poznań', 'Gdynia', 'Szczecin', 'Lublin', 'Białystok', 'Katowice', 'Rzeszów', 'Olsztyn'];
   const PUNKT = { 'Warszawa': 'Warszawa Centralna', 'Kraków': 'Kraków Gł.', 'Łódź': 'Łódź Fabryczna', 'Wrocław': 'Wrocław Gł.', 'Poznań': 'Poznań Gł.', 'Gdynia': 'Gdynia Gł.', 'Gdańsk': 'Gdańsk Gł.', 'Szczecin': 'Szczecin Gł.', 'Bydgoszcz': 'Bydgoszcz Gł.', 'Lublin': 'Lublin Gł.', 'Olsztyn': 'Olsztyn Gł.', 'Opole': 'Opole Gł.', 'Toruń': 'Toruń Gł.' };
   let H = null, M = null, el = null, box = null, tv = true, sel = null, scale = 1, err = '', loading = null;
-  let view = { k: 1, x: 0, y: 0 }, items = [], prevPos = new Map(), prevCol = new Map(), layoutAt = 0, sizeKey = '', timer = null, data = null, listTop = 0;
+  let view = { k: 1, x: 0, y: 0 }, items = [], prevPos = new Map(), prevCol = new Map(), layoutAt = 0, sizeKey = '', timer = null, data = null;
   const $ = (s) => el.querySelector(s);
   const S = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   const esc = (s) => H.esc(s);
@@ -77,7 +77,7 @@
   function szkielet() {
     box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g><g class="ov"></g></svg>' +
       '<div class="mp-card hidden"></div></div>' +
-      '<aside class="mp-side"><div class="mp-clock"></div><div class="mp-count"></div><h3 class="mp-hl">Stoją, najbliższy odjazd</h3><div class="mp-list"></div><div class="mp-menu" hidden><h3>Mapa</h3><div class="rz"><button type="button" data-m="in" aria-label="Przybliż">+</button><button type="button" data-m="out" aria-label="Oddal">−</button><button type="button" data-m="fit">Cała Polska</button></div><h3>Napisy</h3><div class="rz"><button type="button" data-m="sm" aria-label="Mniejsze napisy">A−</button><button type="button" data-m="lg" aria-label="Większe napisy">A+</button></div><h3>Muzyka</h3><div class="rz"><button type="button" data-m="muz" aria-pressed="false">♪ Muzyka</button><span class="muz" hidden><button type="button" data-m="cis" aria-label="Ciszej">♪−</button><button type="button" data-m="glo" aria-label="Głośniej">♪+</button><button type="button" data-m="nast">Następny</button><button type="button" data-m="nie">Nie graj tego</button></span></div><h3>Strona</h3><div class="rz"><button type="button" data-m="tv" class="main">Pełny ekran</button><button type="button" data-m="grex" class="wg">Narzędzie</button><button type="button" data-m="out2">Wyloguj</button></div></div><div class="mp-foot"></div><div class="mp-muz" hidden></div><div class="mp-dol"><button type="button" data-m="menu" aria-expanded="false">☰ Menu</button><span class="fir" role="group" aria-label="Automaty"><button type="button" data-m="f-q" title="Tylko Quattro" aria-label="Tylko Quattro">Q</button><button type="button" data-m="f-l" title="Tylko Ledatel" aria-label="Tylko Ledatel">L</button><button type="button" data-m="f-ql" title="Quattro i Ledatel" aria-label="Quattro i Ledatel">Q+L</button></span></div></aside></div>';
+      '<aside class="mp-side"><div class="mp-clock"></div><div class="mp-count"></div><div class="mp-menu"><span class="fir" role="group" aria-label="Automaty"><button type="button" data-m="f-q" title="Tylko Quattro" aria-label="Tylko Quattro">Q</button><button type="button" data-m="f-l" title="Tylko Ledatel" aria-label="Tylko Ledatel">L</button><button type="button" data-m="f-ql" title="Quattro i Ledatel" aria-label="Quattro i Ledatel">Q+L</button></span><div class="rz"><button type="button" data-m="in" aria-label="Przybliż">+</button><button type="button" data-m="out" aria-label="Oddal">−</button><button type="button" data-m="fit">Cała Polska</button><button type="button" data-m="sm" aria-label="Mniejsze napisy">A−</button><button type="button" data-m="lg" aria-label="Większe napisy">A+</button></div><div class="rz"><button type="button" data-m="muz" aria-pressed="false">♪ Muzyka</button><span class="muz" hidden><button type="button" data-m="cis" aria-label="Ciszej">♪−</button><button type="button" data-m="glo" aria-label="Głośniej">♪+</button><button type="button" data-m="nast">Następny</button><button type="button" data-m="nie">Nie graj tego</button></span></div><div class="rz"><button type="button" data-m="tv" class="main">Pełny ekran</button><button type="button" data-m="grex" class="wg">Narzędzie</button><button type="button" data-m="out2">Wyloguj</button></div></div><div class="mp-foot"></div><div class="mp-muz" hidden></div></aside></div>';
     el = box.querySelector('.mp'); if (tv) el.classList.add('tv');
     const g = $('.geo');
     const pl = M.net.pl; let d = 'M'; for (let i = 0; i < pl.length; i += 2) d += pl[i] / 2 + ' ' + pl[i + 1] / 2 + 'L';
@@ -87,18 +87,13 @@
     el.querySelector('.mp-side').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) klik(b.dataset.m); });
     gesty($('.mp-map'));
     $('.ov').addEventListener('click', e => { const t = e.target.closest('[data-id]'); if (t && !ruch.moved) wybierz(t.dataset.id); });
-    $('.mp-list').addEventListener('click', e => { const t = e.target.closest('[data-c]'); if (t) { wybierz('s' + t.dataset.c); } });
     $('.mp-card').addEventListener('click', e => { if (e.target.closest('[data-x]')) { sel = null; rysuj(true); return; }  });
     sizeKey = '';
   }
-  // menu w panelu bocznym, w miejscu listy – nic nie zasłania mapy; samo się zamyka po minucie
-  let menuT = null;
-  function menu(on) { clearTimeout(menuT); $('.mp-menu').hidden = !on; $('.mp-list').hidden = on; $('.mp-hl').hidden = on; $('.mp-count').hidden = on; const b = $('[data-m="menu"]'); b.textContent = on ? '✕ Zamknij' : '☰ Menu'; b.setAttribute('aria-expanded', String(on)); if (on) menuT = setTimeout(() => el && menu(false), 60000); }
   function klik(m) {
-    if (m === 'menu') { menu($('.mp-menu').hidden); return; } if (!$('.mp-menu').hidden) menu(true);
     if (m === 'in') zoom(1.4); else if (m === 'out') zoom(1 / 1.4); else if (m === 'fit') { view = { k: 1, x: 0, y: 0 }; rysuj(true); }
     else if (m === 'sm' || m === 'lg') { scale = Math.min(2, Math.max(.6, scale * (m === 'lg' ? 1.12 : 1 / 1.12))); H.ls('mapa-napisy', String(scale)); rysuj(true); }
-    else if (m.slice(0, 2) === 'f-') { firma = m.slice(2); H.ls('firma', firma); sel = null; listTop = 0; last = null; firmy(); rysuj(true); } else if (m === 'tv') pelny(); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m === 'nast') window.VenMuzyka.nastepny(); else if (m === 'nie') window.VenMuzyka.nieGraj(); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') H.wyloguj();
+    else if (m.slice(0, 2) === 'f-') { firma = m.slice(2); H.ls('firma', firma); sel = null; last = null; firmy(); rysuj(true); } else if (m === 'tv') pelny(); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m === 'nast') window.VenMuzyka.nastepny(); else if (m === 'nie') window.VenMuzyka.nieGraj(); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') H.wyloguj();
   }
   function firmy() { for (const f in FIRMY) $('[data-m="f-' + f + '"]').setAttribute('aria-pressed', String(f === jakie())); }
   function muzyka() {
@@ -143,19 +138,47 @@
   function przeciecie(x1, y1, x2, y2, r) { let t0 = 0, t1 = 1; const dx = x2 - x1, dy = y2 - y1; for (const [p, q] of [[-dx, x1 - r.x], [dx, r.x + r.w - x1], [-dy, y1 - r.y], [dy, r.y + r.h - y1]]) { if (p === 0) { if (q < 0) return false; } else { const t = q / p; if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } } } return true; }
   const krzyz = (a, b) => { const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(a[0], a[1], b[0]) * o(a[0], a[1], b[1]) < 0 && o(b[0], b[1], a[0]) * o(b[0], b[1], a[1]) < 0; };
 
+  // ramka z numerami: tyle kolumn, żeby była możliwie najmniejsza i najbliższa kwadratu; każda kolumna ma własną szerokość
+  function ramka(q, nums, fs) {
+    const f = fs * .86, odst = f * .42, wier = f * 1.08, brz = f * .32, W = nums.map(v => szer(v, f, 600)); let naj = null;
+    for (let k = 1; k <= nums.length; k++) {
+      const kol = []; W.forEach((w, i) => { kol[i % k] = Math.max(kol[i % k] || 0, w); });
+      const w = kol.reduce((a, b) => a + b, 0) + odst * (k - 1) + 2 * brz, h = Math.ceil(nums.length / k) * wier + brz * 1.1, oc = Math.max(w, h) + .15 * Math.min(w, h) + (w < h ? f * .3 : 0);
+      if (!naj || oc < naj.oc) naj = { oc, k, kol, w, h };
+    }
+    let x = brz; q.sr = naj.kol.map(w => { const c = x + w / 2; x += w + odst; return c; });
+    q.nums = nums; q.per = naj.k; q.fr = f; q.wier = wier; q.w = naj.w; q.h = naj.h; q.ram = true;
+  }
+  // gdzie na ekranie biegną linie kolejowe: suma od lewego górnego rogu, żeby szybko policzyć tory pod prostokątem
+  const mk = document.createElement('canvas'), mx = mk.getContext('2d', { willReadFrequently: true });
+  function tory(W, Hh, ox, oy, k) {
+    const Z = 3, w = Math.ceil(W / Z) + 1, h = Math.ceil(Hh / Z) + 1; mk.width = w; mk.height = h; const sum = [];
+    for (const gl of [true, false]) {
+      mx.setTransform(1, 0, 0, 1, 0, 0); mx.clearRect(0, 0, w, h); mx.setTransform(k / Z, 0, 0, k / Z, ox / Z, oy / Z); mx.lineWidth = 1.2 * Z / k; mx.strokeStyle = '#000'; mx.beginPath();
+      M.ed.forEach((e, i) => { if ((e[3] >= 95) !== gl) return; M.pts[i].forEach((p, j) => { if (j) mx.lineTo(p[0], p[1]); else mx.moveTo(p[0], p[1]); }); }); mx.stroke();
+      const d = mx.getImageData(0, 0, w, h).data, t = new Float32Array((w + 1) * (h + 1));
+      for (let y = 0; y < h; y++) { let a = 0; for (let x = 0; x < w; x++) { a += d[(y * w + x) * 4 + 3] / 255; t[(y + 1) * (w + 1) + x + 1] = t[y * (w + 1) + x + 1] + a; } }
+      sum.push(t);
+    }
+    const g = (v, m) => Math.max(0, Math.min(m, Math.round(v / Z)));
+    return (b) => { const x0 = g(b.x - 2, w), x1 = g(b.x + b.w + 2, w), y0 = g(b.y - 2, h), y1 = g(b.y + b.h + 2, h), n = w + 1; return sum.map(t => (t[y1 * n + x1] - t[y0 * n + x1] - t[y1 * n + x0] + t[y0 * n + x0]) * Z / 1.2); };
+  }
+
   // napisy odsuwane od siebie, z kreską do kropki
-  function rozloz(L, W, Hh, fs, miasta, OB) {
+  function rozloz(L, W, Hh, fs, miasta, OB, tor) {
     const KATY = []; for (let i = 0; i < 24; i++) KATY.push(i * Math.PI / 12);
     const R = [fs * 1.35, fs * 2, fs * 3, fs * 4.6, fs * 6.6, fs * 9, fs * 12, fs * 16, fs * 21];
+    const RR = [1.05, 1.3, 1.6, 2, 2.5, 3.1, 3.8, 4.7, 5.8, 7.2, 9, 11].map(x => x * fs), KR = []; for (let i = 0; i < 40; i++) KR.push(i * Math.PI / 20);
     const kand = L.map(o => {
-      const c = []; for (const r of R) for (const a of KATY) {
+      const c = []; for (const r of o.ram ? RR : R) for (const a of o.ram ? KR : KATY) {
         const ux = Math.cos(a), uy = Math.sin(a), cx = o.sx + ux * (r + o.w / 2 * Math.abs(ux)), cy = o.sy + uy * (r + o.h / 2 * Math.abs(uy)) + (Math.abs(ux) > .9 ? 0 : 0);
         const b = { x: cx - o.w / 2, y: cy - o.h / 2, w: o.w, h: o.h, r };
         if (b.x < 4 || b.y < 4 || b.x + b.w > W - 4 || b.y + b.h > Hh - 4 - (0)) continue;
         b.ex = Math.min(b.x + b.w, Math.max(b.x, o.sx)); b.ey = Math.min(b.y + b.h, Math.max(b.y, o.sy));
         let s = r * .55 + (ux < -.3 ? 1.5 : 0);
-        for (const q of OB) { const z = q === o ? q.mr * .9 : q.mr + 3; if (q.sx > b.x - z && q.sx < b.x + b.w + z && q.sy > b.y - z && q.sy < b.y + b.h + z) s += 55; }
-        for (const m of miasta) { const n = nak(b, m, 1); if (n) s += 6 + n * .05; }
+        for (const q of OB) { const z = q === o ? q.mr * .9 : q.mr + 3; if (q.sx > b.x - z && q.sx < b.x + b.w + z && q.sy > b.y - z && q.sy < b.y + b.h + z) s += o.ram ? 160 : 55; }
+        for (const m of miasta) { const n = nak(b, m, 1); if (n) s += (o.ram ? 45 : 6) + n * .05; }
+        if (o.ram) { const t = tor(b); s += (t[0] * 9 + t[1] * 5) / Math.sqrt(fs) * 1.6 + (t[0] + t[1] > 1 ? 14 : 0); }
         const p = prevPos.get(o.id); if (p) { const dx = b.x - o.sx - p[0], dy = b.y - o.sy - p[1]; if (dx * dx + dy * dy < 9) s -= fs * 1.6; }
         b.s = s; c.push(b);
       }
@@ -225,10 +248,10 @@
       const n = o.l.length, q = { id: o.id, t: 's', o, sx: x, sy: y, mr: fs * (malo ? .6 : .85) };
       q.n = n; ST.push(q);
       // mała ramka z numerami automatów, które tu stoją (na telefonie dopiero po przybliżeniu)
-      if (!malo) { q.nums = o.l.map(z => String(z.v)); q.per = n <= 3 ? n : Math.max(3, Math.min(7, Math.ceil(Math.sqrt(n * 1.7)))); q.fr = fs * .92; q.cw = Math.max(...q.nums.map(v => szer(v, q.fr, 600))) + q.fr * .6; q.w = q.per * q.cw + q.fr * .3; q.h = Math.ceil(n / q.per) * q.fr * 1.22 + q.fr * .36; L.push(q); }
+      if (!malo) { ramka(q, o.l.map(z => String(z.v)), fs); L.push(q); }
     }
     if (full) {
-      const poz = rozloz(L, W, Hh, fs, cit, [...new Set(L.concat(ST))]); prevPos.clear();
+      const poz = rozloz(L, W, Hh, fs, cit, [...new Set(L.concat(ST))], tory(W, Hh, X(0), Y(0), k)); prevPos.clear();
       L.forEach((o, i) => { o.lx = poz[i].x; o.ly = poz[i].y; prevPos.set(o.id, [poz[i].x - o.sx, poz[i].y - o.sy]); });
       layoutAt = performance.now();
     } else L.forEach(o => { const p = prevPos.get(o.id) || [fs, -o.h / 2]; o.lx = o.sx + p[0]; o.ly = o.sy + p[1]; });
@@ -255,7 +278,7 @@
       if (o.t === 'j') s += '<g class="lb' + on + '" data-id="' + esc(o.id) + '" font-size="' + F + '"><rect class="tl" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" rx="' + rx + '" stroke="' + o.kol + '"/>' +
         (malo ? '<rect fill="' + o.kol + '" x="' + x + '" y="' + y + '" width="' + o.w + '" height="' + o.h + '" rx="' + rx + '"/>' : '<path fill="' + o.kol + '" d="M' + x + ' ' + (y + hg) + 'v' + (R - hg) + 'a' + R + ' ' + R + ' 0 0 1 ' + R + ' -' + R + 'h' + (o.w - 2 * R) + 'a' + R + ' ' + R + ' 0 0 1 ' + R + ' ' + R + 'v' + (hg - R) + 'z"/>') +
         tx('v', x + o.w / 2, y + fs * (malo ? 1.13 : 1.04), o.a) + (malo ? '' : tx('p', x + o.w / 2, y + fs * 2.32, o.b) + (o.nz ? '<text class="p nz sr" font-size="' + (fs * .86).toFixed(1) + '" x="' + (x + o.w / 2).toFixed(1) + '" y="' + (y + fs * 3.3).toFixed(1) + '">' + esc(o.nz) + '</text>' : '')) + '</g>';
-      else s += '<g class="lb ra' + on + '" data-id="' + esc(o.id) + '" font-size="' + o.fr.toFixed(1) + '"><rect class="tl" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" rx="' + rx + '"/>' + o.nums.map((v, i) => tx('n', x + o.fr * .15 + (i % o.per + .5) * o.cw, y + o.fr * (1.08 + Math.floor(i / o.per) * 1.22), v)).join('') + '</g>';
+      else s += '<g class="lb ra' + on + '" data-id="' + esc(o.id) + '" font-size="' + o.fr.toFixed(1) + '"><rect class="tl" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" rx="' + rx + '"/>' + o.nums.map((v, i) => tx('n', x + o.sr[i % o.per], y + o.fr * .98 + Math.floor(i / o.per) * o.wier, v)).join('') + '</g>';
     }
     ov.innerHTML = s;
     trasa(); bok(st, now, full); karta(now);
@@ -287,16 +310,9 @@
     const D = st.D, a = D.akt.length, n = D.all, aL = D.akt.filter(q => H.E.firmOf(q.v) === 'L').length, key = [D.f, a, n, st.nj, st.ns, Math.floor(now), st.D.DB.exportAbs, tv].join();
     if (key === bokKey && !full) return; bokKey = key;
     $('.mp-count').innerHTML = '<h3>' + (D.f === 'q' ? 'Vendingi aktywne' : D.f === 'l' ? 'Ledatel aktywne' : 'Q + L aktywne') + '</h3><div class="big"><b>' + a + '</b><span>z ' + n + '</span></div>' + (D.f === 'ql' ? '<p class="ql">Quattro <b>' + (a - aL) + '</b> z ' + (n - D.allL) + '<br>Ledatel <b>' + aL + '</b> z ' + D.allL + '</p>' : '') + '<div class="bar"><i style="width:' + (100 * st.nj / n).toFixed(1) + '%"></i><i class="b" style="width:' + (100 * st.ns / n).toFixed(1) + '%"></i></div><dl><div><dt>' + zn('jedzie') + 'jedzie</dt><dd class="a">' + st.nj + '</dd></div><div><dt>' + zn('stoi') + 'stoi</dt><dd class="b">' + st.ns + '</dd></div><div><dt class="bz">nieaktywne</dt><dd class="c">' + (n - a) + '</dd></div></dl>';
-    const li = $('.mp-list'), nie = st.D.nie;
-    li.innerHTML = '<div class="in">' + st.stoi.map(o => '<section data-c="' + esc(o.c) + '"><h4>' + esc(o.c) + ' <em>' + o.l.length + '</em></h4>' + o.l.map(z => '<div class="w"><b class="vn">' + esc(z.v) + '</b><span>' + opis(z, now) + '<small>' + rodz(z) + '</small></span></div>').join('') + '</section>').join('') +
-      (tv ? '' : '<details' + (li.querySelector('details[open]') ? ' open' : '') + '><summary>Nieaktywne (' + nie.length + ')</summary>' + nie.map(q => { const r = q.r, g = r && r.gaps && r.gaps[r.gaps.length - 1]; return '<div class="w"><b class="vn">' + esc(q.v) + '</b><span>' + (r && r.repair ? 'w naprawie' : r && r.status === 'wylaczony' ? 'nie pojechał zgodnie z planem' : r && r.status === 'stoi' ? 'brak nowych wpisów w GREX' : 'nie ma w GREX') + (g ? ', ' + esc(g.cityPretty) : '') + '</span></div>'; }).join('') + '</details>') + '</div>';
-    li.scrollTop = Math.min(listTop, li.scrollHeight);
     const e = D.DB.exportAbs;
     $('.mp-foot').innerHTML = 'GREX z ' + H.E.dayLabel(Math.floor(e / 1440)) + ' ' + clk(e) + '. Położenie według rozkładu, nie GPS.' + (st.bez.length ? ' Bez miejsca na mapie: VEN ' + st.bez.map(esc).join(', ') + '.' : '');
   }
-  // na telewizorze lista sama powoli się przewija
-  let kier = 1, stop = 0;
-  setInterval(() => { if (!el || !tv || document.hidden) return; const l = $('.mp-list'); if (l.scrollHeight <= l.clientHeight + 4) { listTop = 0; return; } if (stop > 0) { stop--; return; } const max = l.scrollHeight - l.clientHeight; listTop = l.scrollTop = Math.max(0, Math.min(max, listTop + kier)); if (listTop >= max - 1 || listTop <= 0) { kier = -kier; stop = 90; } }, 50);
 
   async function wczytaj() {
     if (M) return true; if (loading) return loading;
@@ -314,5 +330,5 @@
   let rt = null; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (H && H.state.tab === 'mapa') rysuj(true); }, 120); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && H && H.state.tab === 'mapa' && el) rysuj(true); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { mt.clear(); if (H && el && H.state.tab === 'mapa') rysuj(true); });
-  window.VenMapaWidok = { render, _stan: () => last, _items: () => items, _M: () => M };
+  window.VenMapaWidok = { _ramki: () => { const m = $('.mp-map'), t = $('.geo').getAttribute('transform').match(/-?\d[\d.]*(?:e-?\d+)?/g).map(Number), f = tory(m.clientWidth, m.clientHeight, t[0], t[1], t[2]); return items.filter(q => q.ram).map(q => ({ c: q.o.c, w: Math.round(q.w), h: Math.round(q.h), n: q.nums.length, t: f({ x: q.lx, y: q.ly, w: q.w, h: q.h }).map(Math.round) })); }, render, _stan: () => last, _items: () => items, _M: () => M };
 })();

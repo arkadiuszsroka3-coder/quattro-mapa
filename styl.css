@@ -56,10 +56,8 @@ input:focus-visible, button:focus-visible, .pl:focus-within { outline: 4px solid
 @media (max-width: 760px) { .mp-map { height: 118vw; } }
 .mp button[aria-pressed=true], .mp button[aria-pressed=true]:hover { background: #dce9e8; color: #0a2126; } .mp-muz { font-size: 12px; color: var(--ms); padding-top: 4px; }
 .fir { display: inline-flex; gap: 2px; } .fir button { min-width: 44px; border-radius: 0; } .fir button:first-child { border-radius: 8px 0 0 8px; } .fir button:last-child { border-radius: 0 8px 8px 0; } .mp .ql { margin: 4px 0 0; color: var(--ms); font-size: .95em; } .mp .ql b { color: var(--mi); }
-.mp-dol { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-top: 10px; } .mp-dol button { height: 40px; }
 .mp-menu { flex: 1; min-height: 0; overflow: auto; } .mp-menu h3 { margin: 14px 0 6px; } .mp-menu .rz, .mp-menu .muz { display: flex; flex-wrap: wrap; gap: 6px; } .mp-menu .rz button { flex: 1 1 auto; }
-.mp-dol button { padding: 0 10px; } .mp-dol .fir button { min-width: 38px; } .mp-dol { flex-wrap: nowrap; }
-.mp.tv [data-m=menu] { white-space: nowrap; }
 @media (max-width: 760px) { .mp-side, .mp.tv .mp-side { min-height: auto; height: auto; } .mp-list, .mp-menu { flex: none; overflow: visible; } }
-@media (max-height: 800px) and (min-width: 761px) { .mp-menu h3 { margin: 8px 0 4px; font-size: 15px; } .mp-menu button { height: 38px !important; } }
-@media (max-width: 760px) { .mp-dol { order: -1; margin: 0 0 12px; } }
+.mp-menu .fir { display: flex; } .mp-menu .fir button { flex: 1; } .mp-menu h3 { font-size: 15px; } .mp-menu .muz { flex: 1 1 100%; }
+.mp-menu { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; flex: 1 0 auto; } .mp-menu .rz button { padding: 0 8px; } .mp-menu .muz button { flex: 1 1 auto; } .mp-foot { margin-top: auto; }
+@media (max-height: 800px) and (min-width: 761px) { .mp-menu button { height: 38px; font-size: 14px; } .mp-menu { gap: 6px; } .mp-menu button { height: 33px; } .mp.tv .mp-side { padding-top: 12px; padding-bottom: 10px; } .mp.tv .mp-count .big b { font-size: 72px; } }
