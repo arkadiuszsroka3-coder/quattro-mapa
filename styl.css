@@ -8,12 +8,12 @@ input:focus-visible, button:focus-visible, .pl:focus-within { outline: 4px solid
 .pl { display: inline-flex; align-items: center; background: #ffd23f; color: #1c1600; position: relative; } .pl input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .mp .wg { display: none; } .mp.wgr .wg { display: block; } .mp-card .vb { background: #1b434b; color: #eef6f5; border-radius: 6px; padding: 4px 9px; font-size: 14px; }
 .empty { padding: 40px; }
-@media (max-width: 760px) { .mp-btns { flex-wrap: wrap; } .mp-map { height: calc(118vw + 162px); } }
+@media (max-width: 760px) { .mp-map { height: 118vw; } }
 /* Mapa: własna, zawsze ciemna tablica (czytelna na telewizorze) */
 .mp { --m0: #071a1f; --m1: #0f2a30; --m2: #173a41; --mi: #eef6f5; --ms: #9fb9ba; display: grid; grid-template-columns: minmax(0, 1fr) clamp(250px, 24vw, 330px); height: min(82vh, 980px); min-height: 560px; background: var(--m0); color: var(--mi); border-radius: 12px; overflow: hidden; font-family: var(--font-body); color-scheme: dark; }
 .mp.tv { position: fixed; inset: 0; z-index: 9999; height: 100vh; height: 100dvh; min-height: 0; border-radius: 0; grid-template-columns: minmax(0, 1fr) clamp(250px, 21vw, 820px); }
 .mp-lock, .mp-lock body { overflow: hidden; }
-.mp.idle { cursor: none; } .mp.idle .mp-btns { opacity: 0; }
+.mp.idle { cursor: none; }
 .mp-map { position: relative; overflow: hidden; touch-action: none; min-width: 0; }
 .mp-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; }
 .mp .kraj { fill: var(--m1); stroke: #2c5a62; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
@@ -32,7 +32,6 @@ input:focus-visible, button:focus-visible, .pl:focus-within { outline: 4px solid
 .mp .lb .nz { font-weight: 500; fill: #cfe0e0; } .mp .lb .sr { text-anchor: middle; } .mp .lb .prz { stroke: #8fa9ab; stroke-width: 1; fill: none; }
 .mp .kn { fill: #0a2126; font-weight: 700; text-anchor: middle; } .mp .it.on .kw { stroke: #ffd23f; }
 .mp .lb.on .tl { stroke: #fff; stroke-width: 2.6; }
-.mp-btns { position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; transition: opacity .3s; }
 .mp button { font: 600 15px/1 var(--font-body); color: var(--mi); background: #1b434b; border: 0; border-radius: 8px; min-width: 44px; height: 44px; padding: 0 14px; cursor: pointer; }
 .mp button:hover { background: #26555f; } .mp button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 .mp button.main { background: #ffd23f; color: #1c1600; }
@@ -52,9 +51,15 @@ input:focus-visible, button:focus-visible, .pl:focus-within { outline: 4px solid
 .mp-list summary { cursor: pointer; margin-top: 16px; padding: 10px 0; font-weight: 600; color: var(--ms); }
 .mp-foot { padding-top: 10px; font-size: 13px; color: var(--ms); }
 @media (min-width: 1500px) { .mp.tv .mp-side { font-size: 17px; padding: 22px 24px 16px; } .mp.tv .mp-clock b { font-size: 64px; } .mp.tv .mp-count .big b { font-size: 124px; } .mp.tv .mp-count .big span { white-space: nowrap; font-size: 46px; } .mp.tv dd { font-size: 29px; } .mp.tv .mp-list h4 { font-size: 24px; } .mp.tv .mp-list small, .mp.tv .mp-foot { font-size: 14px; } .mp.tv h3 { font-size: 20px; } }
-@media (max-width: 760px) { .mp, .mp.tv { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; height: auto; min-height: 0; } .mp.tv { overflow: auto; align-content: start; } .mp-map { height: 118vw; max-height: 74vh; } .mp-list { max-height: none; } .mp-btns button { padding: 0 11px; } }
-@media (max-width: 760px) { .mp-btns { left: 8px; right: 8px; bottom: 8px; flex-wrap: nowrap; gap: 5px; } .mp-btns button { padding: 0 6px; min-width: 40px; font-size: 14px; } .mp-btns button.main { flex: 1; } .mp-map { height: calc(118vw + 60px); max-height: 80vh; } }
+@media (max-width: 760px) { .mp, .mp.tv { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; height: auto; min-height: 0; } .mp.tv { overflow: auto; align-content: start; } .mp-map { height: 118vw; max-height: 74vh; } .mp-list { max-height: none; } button { padding: 0 11px; } }
 @media (min-width: 2600px) { .mp.tv .mp-side { zoom: 1.75; } }
-@media (max-width: 760px) { .mp-btns { flex-wrap: wrap; } .mp-map { height: calc(118vw + 162px); } }
-.mp-btns .muz { display: inline-flex; gap: 6px; } .mp .mp-btns button[aria-pressed=true], .mp .mp-btns button[aria-pressed=true]:hover { background: #dce9e8; color: #0a2126; } .mp-muz { font-size: 12px; color: var(--ms); padding-top: 4px; }
-.mp-btns .fir { display: inline-flex; gap: 2px; } .mp-btns .fir button { min-width: 44px; border-radius: 0; } .mp-btns .fir button:first-child { border-radius: 8px 0 0 8px; } .mp-btns .fir button:last-child { border-radius: 0 8px 8px 0; } .mp .ql { margin: 4px 0 0; color: var(--ms); font-size: .95em; } .mp .ql b { color: var(--mi); }
+@media (max-width: 760px) { .mp-map { height: 118vw; } }
+.mp button[aria-pressed=true], .mp button[aria-pressed=true]:hover { background: #dce9e8; color: #0a2126; } .mp-muz { font-size: 12px; color: var(--ms); padding-top: 4px; }
+.fir { display: inline-flex; gap: 2px; } .fir button { min-width: 44px; border-radius: 0; } .fir button:first-child { border-radius: 8px 0 0 8px; } .fir button:last-child { border-radius: 0 8px 8px 0; } .mp .ql { margin: 4px 0 0; color: var(--ms); font-size: .95em; } .mp .ql b { color: var(--mi); }
+.mp-dol { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-top: 10px; } .mp-dol button { height: 40px; }
+.mp-menu { flex: 1; min-height: 0; overflow: auto; } .mp-menu h3 { margin: 14px 0 6px; } .mp-menu .rz, .mp-menu .muz { display: flex; flex-wrap: wrap; gap: 6px; } .mp-menu .rz button { flex: 1 1 auto; }
+.mp-dol button { padding: 0 10px; } .mp-dol .fir button { min-width: 38px; } .mp-dol { flex-wrap: nowrap; }
+.mp.tv [data-m=menu] { white-space: nowrap; }
+@media (max-width: 760px) { .mp-side, .mp.tv .mp-side { min-height: auto; height: auto; } .mp-list, .mp-menu { flex: none; overflow: visible; } }
+@media (max-height: 800px) and (min-width: 761px) { .mp-menu h3 { margin: 8px 0 4px; font-size: 15px; } .mp-menu button { height: 38px !important; } }
+@media (max-width: 760px) { .mp-dol { order: -1; margin: 0 0 12px; } }

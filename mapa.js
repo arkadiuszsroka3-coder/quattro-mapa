@@ -76,22 +76,26 @@
   // ---------- szkielet ----------
   function szkielet() {
     box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g><g class="ov"></g></svg>' +
-      '<div class="mp-btns"><button type="button" data-m="in" aria-label="Przybliż">+</button><button type="button" data-m="out" aria-label="Oddal">−</button><button type="button" data-m="fit">Cała Polska</button><button type="button" data-m="sm" aria-label="Mniejsze napisy">A−</button><button type="button" data-m="lg" aria-label="Większe napisy">A+</button><button type="button" data-m="tv" class="main">Pełny ekran</button><span class="fir" role="group" aria-label="Automaty"><button type="button" data-m="f-q" title="Tylko Quattro" aria-label="Tylko Quattro">Q</button><button type="button" data-m="f-l" title="Tylko Ledatel" aria-label="Tylko Ledatel">L</button><button type="button" data-m="f-ql" title="Quattro i Ledatel" aria-label="Quattro i Ledatel">Q+L</button></span><button type="button" data-m="muz" aria-pressed="false">♪ Muzyka</button><span class="muz" hidden><button type="button" data-m="nast">Następny</button><button type="button" data-m="nie">Nie graj tego</button><button type="button" data-m="cis" aria-label="Ciszej">♪−</button><button type="button" data-m="glo" aria-label="Głośniej">♪+</button></span><button type="button" data-m="grex" class="wg">Narzędzie</button><button type="button" data-m="out2">Wyloguj</button></div><div class="mp-card hidden"></div></div>' +
-      '<aside class="mp-side"><div class="mp-clock"></div><div class="mp-count"></div><h3 class="mp-hl">Stoją, najbliższy odjazd</h3><div class="mp-list"></div><div class="mp-foot"></div><div class="mp-muz" hidden></div></aside></div>';
+      '<div class="mp-card hidden"></div></div>' +
+      '<aside class="mp-side"><div class="mp-clock"></div><div class="mp-count"></div><h3 class="mp-hl">Stoją, najbliższy odjazd</h3><div class="mp-list"></div><div class="mp-menu" hidden><h3>Mapa</h3><div class="rz"><button type="button" data-m="in" aria-label="Przybliż">+</button><button type="button" data-m="out" aria-label="Oddal">−</button><button type="button" data-m="fit">Cała Polska</button></div><h3>Napisy</h3><div class="rz"><button type="button" data-m="sm" aria-label="Mniejsze napisy">A−</button><button type="button" data-m="lg" aria-label="Większe napisy">A+</button></div><h3>Muzyka</h3><div class="rz"><button type="button" data-m="muz" aria-pressed="false">♪ Muzyka</button><span class="muz" hidden><button type="button" data-m="cis" aria-label="Ciszej">♪−</button><button type="button" data-m="glo" aria-label="Głośniej">♪+</button><button type="button" data-m="nast">Następny</button><button type="button" data-m="nie">Nie graj tego</button></span></div><h3>Strona</h3><div class="rz"><button type="button" data-m="tv" class="main">Pełny ekran</button><button type="button" data-m="grex" class="wg">Narzędzie</button><button type="button" data-m="out2">Wyloguj</button></div></div><div class="mp-foot"></div><div class="mp-muz" hidden></div><div class="mp-dol"><button type="button" data-m="menu" aria-expanded="false">☰ Menu</button><span class="fir" role="group" aria-label="Automaty"><button type="button" data-m="f-q" title="Tylko Quattro" aria-label="Tylko Quattro">Q</button><button type="button" data-m="f-l" title="Tylko Ledatel" aria-label="Tylko Ledatel">L</button><button type="button" data-m="f-ql" title="Quattro i Ledatel" aria-label="Quattro i Ledatel">Q+L</button></span></div></aside></div>';
     el = box.querySelector('.mp'); if (tv) el.classList.add('tv');
     const g = $('.geo');
     const pl = M.net.pl; let d = 'M'; for (let i = 0; i < pl.length; i += 2) d += pl[i] / 2 + ' ' + pl[i + 1] / 2 + 'L';
     S('path', { d: d.slice(0, -1) + 'Z', class: 'kraj' }, g);
     let a = '', b = ''; M.ed.forEach((e, i) => { const s = 'M' + M.pts[i].map(p => p[0] + ' ' + p[1]).join('L'); if (e[3] >= 95) a += s; else b += s; });
     S('path', { d: b, class: 'lin bo' }, g); S('path', { d: a, class: 'lin gl' }, g); S('path', { d: '', class: 'tr0' }, g); S('path', { d: '', class: 'tr' }, g);
-    el.querySelector('.mp-btns').addEventListener('click', e => { const b = e.target.closest('button'); if (b) klik(b.dataset.m); });
+    el.querySelector('.mp-side').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) klik(b.dataset.m); });
     gesty($('.mp-map'));
     $('.ov').addEventListener('click', e => { const t = e.target.closest('[data-id]'); if (t && !ruch.moved) wybierz(t.dataset.id); });
     $('.mp-list').addEventListener('click', e => { const t = e.target.closest('[data-c]'); if (t) { wybierz('s' + t.dataset.c); } });
     $('.mp-card').addEventListener('click', e => { if (e.target.closest('[data-x]')) { sel = null; rysuj(true); return; }  });
     sizeKey = '';
   }
+  // menu w panelu bocznym, w miejscu listy – nic nie zasłania mapy; samo się zamyka po minucie
+  let menuT = null;
+  function menu(on) { clearTimeout(menuT); $('.mp-menu').hidden = !on; $('.mp-list').hidden = on; $('.mp-hl').hidden = on; $('.mp-count').hidden = on; const b = $('[data-m="menu"]'); b.textContent = on ? '✕ Zamknij' : '☰ Menu'; b.setAttribute('aria-expanded', String(on)); if (on) menuT = setTimeout(() => el && menu(false), 60000); }
   function klik(m) {
+    if (m === 'menu') { menu($('.mp-menu').hidden); return; } if (!$('.mp-menu').hidden) menu(true);
     if (m === 'in') zoom(1.4); else if (m === 'out') zoom(1 / 1.4); else if (m === 'fit') { view = { k: 1, x: 0, y: 0 }; rysuj(true); }
     else if (m === 'sm' || m === 'lg') { scale = Math.min(2, Math.max(.6, scale * (m === 'lg' ? 1.12 : 1 / 1.12))); H.ls('mapa-napisy', String(scale)); rysuj(true); }
     else if (m.slice(0, 2) === 'f-') { firma = m.slice(2); H.ls('firma', firma); sel = null; listTop = 0; last = null; firmy(); rysuj(true); } else if (m === 'tv') pelny(); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m === 'nast') window.VenMuzyka.nastepny(); else if (m === 'nie') window.VenMuzyka.nieGraj(); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') H.wyloguj();
@@ -147,7 +151,7 @@
       const c = []; for (const r of R) for (const a of KATY) {
         const ux = Math.cos(a), uy = Math.sin(a), cx = o.sx + ux * (r + o.w / 2 * Math.abs(ux)), cy = o.sy + uy * (r + o.h / 2 * Math.abs(uy)) + (Math.abs(ux) > .9 ? 0 : 0);
         const b = { x: cx - o.w / 2, y: cy - o.h / 2, w: o.w, h: o.h, r };
-        if (b.x < 4 || b.y < 4 || b.x + b.w > W - 4 || b.y + b.h > Hh - 4 - (W < 620 ? 160 : 0)) continue;
+        if (b.x < 4 || b.y < 4 || b.x + b.w > W - 4 || b.y + b.h > Hh - 4 - (0)) continue;
         b.ex = Math.min(b.x + b.w, Math.max(b.x, o.sx)); b.ey = Math.min(b.y + b.h, Math.max(b.y, o.sy));
         let s = r * .55 + (ux < -.3 ? 1.5 : 0);
         for (const q of OB) { const z = q === o ? q.mr * .9 : q.mr + 3; if (q.sx > b.x - z && q.sx < b.x + b.w + z && q.sy > b.y - z && q.sy < b.y + b.h + z) s += 55; }
@@ -203,7 +207,7 @@
     const now = nowAbs();
     if (full || !last || performance.now() - layoutAt > 20000) { full = true; }
     const st = full || !last || Math.abs(now - last.now) > .05 ? stan(now) : last; st.now = now; last = st;
-    const dol = W < 620 ? 164 : 0, pad = W > 700 ? 26 : 10, bb = [150, 200, 4055, 3835], k0 = Math.min((W - 2 * pad) / (bb[2] - bb[0]), (Hh - dol - 2 * pad) / (bb[3] - bb[1])), k = k0 * view.k;
+    const dol = 0, pad = W > 700 ? 26 : 10, bb = [150, 200, 4055, 3835], k0 = Math.min((W - 2 * pad) / (bb[2] - bb[0]), (Hh - dol - 2 * pad) / (bb[3] - bb[1])), k = k0 * view.k;
     const ox = (W - (bb[2] - bb[0]) * k0) / 2, oy = (Hh - dol - (bb[3] - bb[1]) * k0) / 2;
     const X = (x) => (ox + (x - bb[0]) * k0) * view.k + view.x, Y = (y) => (oy + (y - bb[1]) * k0) * view.k + view.y;
     $('.geo').setAttribute('transform', 'translate(' + X(0) + ' ' + Y(0) + ') scale(' + k + ')');
