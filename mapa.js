@@ -19,16 +19,22 @@
   const naz = (r) => r.tech ? '' : num(r).replace(/^\s*\d+[\s/\d]*/, '').trim();
   const num = (r) => r.tech ? 'przejazd techniczny' : H.E.trainLabel(H.state.DB, r).replace(/\s*\([A-Z]{1,2}\d{1,3}\)\s*/gi, ' ').replace(/^(\d+) \d{2,3} (?=\D)/, '$1 ').trim() || 'przejazd techniczny';
 
+  // które automaty pokazywać: q = Quattro, l = Ledatel, ql = razem; dla obu firm te same zasady i ten sam silnik
+  const FIRMY = { q: ['Q', 'Quattro'], l: ['L', 'Ledatel'], ql: ['Q+L', 'Quattro + Ledatel'] };
+  let firma = null; const jakie = () => { if (!firma) { firma = H.ls('firma'); if (!FIRMY[firma]) firma = 'q'; } return firma; };
+  const lista = (DB, f) => f === 'q' ? H.E.allQuattroVens(DB) : f === 'l' ? H.E.allLedatelVens(DB) : H.E.allVens(DB, 'ql');
+  const venT = (l) => { const q = l.filter(v => H.E.firmOf(v) === 'Q'), f = l.filter(v => H.E.firmOf(v) !== 'Q'); return (q.length ? 'VEN ' : '') + q.concat(f).join(' + '); };
+
   // ---------- dane: wszystkie automaty, liczone od nowa po każdym GREX-ie ----------
   function zbierz() {
-    const DB = H.state.DB, day = Math.floor(nowAbs() / 1440);
-    if (data && data.DB === DB && data.day === day) return data;
-    const all = H.E.allQuattroVens(DB), akt = [], nie = [];
+    const DB = H.state.DB, day = Math.floor(nowAbs() / 1440), f = jakie();
+    if (data && data.DB === DB && data.day === day && data.f === f) return data;
+    const all = lista(DB, f), akt = [], nie = [];
     for (const v of all) {
       let r = null; try { r = H.E.analyzeVen(DB, v, day); } catch (e) { console.warn('VEN ' + v, e); }
       if (r && r.status === 'jezdzi' && r.timeline.length) akt.push({ v, r, tl: r.timeline.filter(x => x.depAbs !== null && x.arrAbs !== null) }); else nie.push({ v, r });
     }
-    data = { DB, day, all: all.length, akt, nie };
+    data = { DB, day, f, all: all.length, allL: all.filter(v => H.E.firmOf(v) === 'L').length, akt, nie };
     prevPos.clear(); layoutAt = 0;
     return data;
   }
@@ -70,7 +76,7 @@
   // ---------- szkielet ----------
   function szkielet() {
     box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g><g class="ov"></g></svg>' +
-      '<div class="mp-btns"><button type="button" data-m="in" aria-label="Przybliż">+</button><button type="button" data-m="out" aria-label="Oddal">−</button><button type="button" data-m="fit">Cała Polska</button><button type="button" data-m="sm" aria-label="Mniejsze napisy">A−</button><button type="button" data-m="lg" aria-label="Większe napisy">A+</button><button type="button" data-m="tv" class="main">Pełny ekran</button><button type="button" data-m="muz" aria-pressed="false">♪ Muzyka</button><span class="muz" hidden><button type="button" data-m="nast">Następny</button><button type="button" data-m="cis" aria-label="Ciszej">♪−</button><button type="button" data-m="glo" aria-label="Głośniej">♪+</button></span><button type="button" data-m="grex" class="wg">Narzędzie</button><button type="button" data-m="out2">Wyloguj</button></div><div class="mp-card hidden"></div></div>' +
+      '<div class="mp-btns"><button type="button" data-m="in" aria-label="Przybliż">+</button><button type="button" data-m="out" aria-label="Oddal">−</button><button type="button" data-m="fit">Cała Polska</button><button type="button" data-m="sm" aria-label="Mniejsze napisy">A−</button><button type="button" data-m="lg" aria-label="Większe napisy">A+</button><button type="button" data-m="tv" class="main">Pełny ekran</button><span class="fir" role="group" aria-label="Automaty"><button type="button" data-m="f-q" title="Tylko Quattro" aria-label="Tylko Quattro">Q</button><button type="button" data-m="f-l" title="Tylko Ledatel" aria-label="Tylko Ledatel">L</button><button type="button" data-m="f-ql" title="Quattro i Ledatel" aria-label="Quattro i Ledatel">Q+L</button></span><button type="button" data-m="muz" aria-pressed="false">♪ Muzyka</button><span class="muz" hidden><button type="button" data-m="nast">Następny</button><button type="button" data-m="nie">Nie graj tego</button><button type="button" data-m="cis" aria-label="Ciszej">♪−</button><button type="button" data-m="glo" aria-label="Głośniej">♪+</button></span><button type="button" data-m="grex" class="wg">Narzędzie</button><button type="button" data-m="out2">Wyloguj</button></div><div class="mp-card hidden"></div></div>' +
       '<aside class="mp-side"><div class="mp-clock"></div><div class="mp-count"></div><h3 class="mp-hl">Stoją, najbliższy odjazd</h3><div class="mp-list"></div><div class="mp-foot"></div><div class="mp-muz" hidden></div></aside></div>';
     el = box.querySelector('.mp'); if (tv) el.classList.add('tv');
     const g = $('.geo');
@@ -88,12 +94,13 @@
   function klik(m) {
     if (m === 'in') zoom(1.4); else if (m === 'out') zoom(1 / 1.4); else if (m === 'fit') { view = { k: 1, x: 0, y: 0 }; rysuj(true); }
     else if (m === 'sm' || m === 'lg') { scale = Math.min(2, Math.max(.6, scale * (m === 'lg' ? 1.12 : 1 / 1.12))); H.ls('mapa-napisy', String(scale)); rysuj(true); }
-    else if (m === 'tv') pelny(); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m === 'nast') window.VenMuzyka.nastepny(); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') H.wyloguj();
+    else if (m.slice(0, 2) === 'f-') { firma = m.slice(2); H.ls('firma', firma); sel = null; listTop = 0; last = null; firmy(); rysuj(true); } else if (m === 'tv') pelny(); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m === 'nast') window.VenMuzyka.nastepny(); else if (m === 'nie') window.VenMuzyka.nieGraj(); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') H.wyloguj();
   }
+  function firmy() { for (const f in FIRMY) $('[data-m="f-' + f + '"]').setAttribute('aria-pressed', String(f === jakie())); }
   function muzyka() {
     const z = window.VenMuzyka; if (!el || !z) return; const s = z.stan(), b = $('[data-m="muz"]');
     b.setAttribute('aria-pressed', String(s.gra)); b.textContent = s.gra ? (s.czeka ? '♪ Kliknij, żeby grało' : '♪ Wyłącz muzykę') : '♪ Muzyka'; $('.muz').hidden = !s.gra;
-    const f = $('.mp-muz'); f.hidden = !s.gra; f.textContent = s.gra ? '♪ ' + s.tytul + ' – Kevin MacLeod (incompetech.com), CC BY 3.0. Głośność ' + Math.round(s.glos * 100) + '%.' : '';
+    const f = $('.mp-muz'); f.hidden = !s.gra; f.textContent = s.gra ? '♪ ' + s.tytul + ' – ' + s.autor + '. Głośność ' + Math.round(s.glos * 100) + '%.' : '';
   }
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   function pelny() { const d = document.documentElement; try { const p = fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (d.requestFullscreen || d.webkitRequestFullscreen).call(d); if (p && p.catch) p.catch(() => {}); } catch (e) { /* bez pełnego ekranu */ } }
@@ -140,7 +147,7 @@
       const c = []; for (const r of R) for (const a of KATY) {
         const ux = Math.cos(a), uy = Math.sin(a), cx = o.sx + ux * (r + o.w / 2 * Math.abs(ux)), cy = o.sy + uy * (r + o.h / 2 * Math.abs(uy)) + (Math.abs(ux) > .9 ? 0 : 0);
         const b = { x: cx - o.w / 2, y: cy - o.h / 2, w: o.w, h: o.h, r };
-        if (b.x < 4 || b.y < 4 || b.x + b.w > W - 4 || b.y + b.h > Hh - 4 - (W < 620 ? 108 : 0)) continue;
+        if (b.x < 4 || b.y < 4 || b.x + b.w > W - 4 || b.y + b.h > Hh - 4 - (W < 620 ? 160 : 0)) continue;
         b.ex = Math.min(b.x + b.w, Math.max(b.x, o.sx)); b.ey = Math.min(b.y + b.h, Math.max(b.y, o.sy));
         let s = r * .55 + (ux < -.3 ? 1.5 : 0);
         for (const q of OB) { const z = q === o ? q.mr * .9 : q.mr + 3; if (q.sx > b.x - z && q.sx < b.x + b.w + z && q.sy > b.y - z && q.sy < b.y + b.h + z) s += 55; }
@@ -184,14 +191,19 @@
     jedzie: '<path d="M13 0L-8 -10.5L-3.6 0L-8 10.5Z"/>', stoiwtrasie: '<circle r="8.5"/>'
   };
   let last = null;
+  // przybliżenie i miejsce na mapie zapamiętane (niezależnie od wielkości okna), wracają po odświeżeniu
+  function widokZapisz(W, Hh) { const t = view.k === 1 ? '' : [view.k, (W / 2 - view.x) / view.k / W, (Hh / 2 - view.y) / view.k / Hh].map(v => v.toFixed(4)).join(); if (t !== widokTxt) { widokTxt = t; H.ls('widok', t); } }
+  function widokWczytaj(W, Hh) { widokTxt = H.ls('widok') || ''; const p = widokTxt.split(',').map(Number); if (p.length === 3 && p.every(isFinite) && p[0] > 1 && p[0] <= 12) view = { k: p[0], x: W / 2 - p[1] * p[0] * W, y: Hh / 2 - p[2] * p[0] * Hh }; }
+  let widokTxt = null;
   function rysuj(full) {
     if (!el || !M || !H.state.DB) return;
     const m = $('.mp-map'), W = m.clientWidth, Hh = m.clientHeight; if (W < 50 || Hh < 50) return;
+    if (widokTxt === null) widokWczytaj(W, Hh); else if (full && !ruch.p.size) widokZapisz(W, Hh);
     const sk = W + 'x' + Hh; if (sk !== sizeKey) { sizeKey = sk; full = true; prevPos.clear(); }
     const now = nowAbs();
     if (full || !last || performance.now() - layoutAt > 20000) { full = true; }
     const st = full || !last || Math.abs(now - last.now) > .05 ? stan(now) : last; st.now = now; last = st;
-    const dol = W < 620 ? 112 : 0, pad = W > 700 ? 26 : 10, bb = [150, 200, 4055, 3835], k0 = Math.min((W - 2 * pad) / (bb[2] - bb[0]), (Hh - dol - 2 * pad) / (bb[3] - bb[1])), k = k0 * view.k;
+    const dol = W < 620 ? 164 : 0, pad = W > 700 ? 26 : 10, bb = [150, 200, 4055, 3835], k0 = Math.min((W - 2 * pad) / (bb[2] - bb[0]), (Hh - dol - 2 * pad) / (bb[3] - bb[1])), k = k0 * view.k;
     const ox = (W - (bb[2] - bb[0]) * k0) / 2, oy = (Hh - dol - (bb[3] - bb[1]) * k0) / 2;
     const X = (x) => (ox + (x - bb[0]) * k0) * view.k + view.x, Y = (y) => (oy + (y - bb[1]) * k0) * view.k + view.y;
     $('.geo').setAttribute('transform', 'translate(' + X(0) + ' ' + Y(0) + ') scale(' + k + ')');
@@ -203,19 +215,21 @@
     for (const c of MM) { const p = punkt(c); if (!p) continue; const x = X(p[0]), y = Y(p[1]); if (!wid(x, y, 60)) continue; const w = szer(c, cs, 500); const zaj = st.stoi.some(o => o.c === c); cit.push({ c, px: x, py: y, x: x + cs * (zaj ? 1.25 : .55), y: y - cs * .62, w, h: cs * 1.2 }); }
     // elementy
     const L = [], ST = [];
-    for (const o of st.jad) { const x = X(o.x), y = Y(o.y); if (!wid(x, y, 0)) continue; const a = (malo ? '' : 'VEN ') + o.vens.join(' + '), b = malo ? '' : nrP(o.run), c = malo ? '' : naz(o.run), w = Math.max(szer(a, fs, 700), szer(b, fs, 600), szer(c, fs * .86, 500)) + fs * .7; L.push(Object.assign(o, { sx: x, sy: y, a, b, nz: c, w, h: fs * (malo ? 1.62 : c ? 3.65 : 2.6), mr: fs * (malo ? .55 : .8) })); }
+    for (const o of st.jad) { const x = X(o.x), y = Y(o.y); if (!wid(x, y, 0)) continue; const a = malo ? o.vens.join(' + ') : venT(o.vens), b = malo ? '' : nrP(o.run), c = malo ? '' : naz(o.run), w = Math.max(szer(a, fs, 700), szer(b, fs, 600), szer(c, fs * .86, 500)) + fs * .7; L.push(Object.assign(o, { sx: x, sy: y, a, b, nz: c, w, h: fs * (malo ? 1.62 : c ? 3.65 : 2.6), mr: fs * (malo ? .55 : .8) })); }
     for (const o of st.stoi) {
       const x = X(o.x), y = Y(o.y); if (!wid(x, y, 0)) continue;
       const n = o.l.length, q = { id: o.id, t: 's', o, sx: x, sy: y, mr: fs * (malo ? .6 : .85) };
       q.n = n; ST.push(q);
+      // mała ramka z numerami automatów, które tu stoją (na telefonie dopiero po przybliżeniu)
+      if (!malo) { q.nums = o.l.map(z => String(z.v)); q.per = n <= 3 ? n : Math.max(3, Math.min(7, Math.ceil(Math.sqrt(n * 1.7)))); q.fr = fs * .92; q.cw = Math.max(...q.nums.map(v => szer(v, q.fr, 600))) + q.fr * .6; q.w = q.per * q.cw + q.fr * .3; q.h = Math.ceil(n / q.per) * q.fr * 1.22 + q.fr * .36; L.push(q); }
     }
     if (full) {
-      const poz = rozloz(L, W, Hh, fs, cit, L.concat(ST)); prevPos.clear();
+      const poz = rozloz(L, W, Hh, fs, cit, [...new Set(L.concat(ST))]); prevPos.clear();
       L.forEach((o, i) => { o.lx = poz[i].x; o.ly = poz[i].y; prevPos.set(o.id, [poz[i].x - o.sx, poz[i].y - o.sy]); });
       layoutAt = performance.now();
     } else L.forEach(o => { const p = prevPos.get(o.id) || [fs, -o.h / 2]; o.lx = o.sx + p[0]; o.ly = o.sy + p[1]; });
     koloruj(L, fs);
-    items = L.concat(ST);
+    items = [...new Set(L.concat(ST))];
     let s = '<g class="mi" font-size="' + cs.toFixed(1) + '">';
     const zajete = new Set(st.stoi.map(o => o.c));
     for (const c of cit) { const n = zajete.has(c.c) ? '' : '<circle cx="' + c.px.toFixed(1) + '" cy="' + c.py.toFixed(1) + '" r="' + (cs * .2).toFixed(1) + '"/>'; s += n; s += '<text x="' + c.x.toFixed(1) + '" y="' + (c.y + cs).toFixed(1) + '">' + esc(c.c) + '</text>'; }
@@ -237,6 +251,7 @@
       if (o.t === 'j') s += '<g class="lb' + on + '" data-id="' + esc(o.id) + '" font-size="' + F + '"><rect class="tl" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" rx="' + rx + '" stroke="' + o.kol + '"/>' +
         (malo ? '<rect fill="' + o.kol + '" x="' + x + '" y="' + y + '" width="' + o.w + '" height="' + o.h + '" rx="' + rx + '"/>' : '<path fill="' + o.kol + '" d="M' + x + ' ' + (y + hg) + 'v' + (R - hg) + 'a' + R + ' ' + R + ' 0 0 1 ' + R + ' -' + R + 'h' + (o.w - 2 * R) + 'a' + R + ' ' + R + ' 0 0 1 ' + R + ' ' + R + 'v' + (hg - R) + 'z"/>') +
         tx('v', x + o.w / 2, y + fs * (malo ? 1.13 : 1.04), o.a) + (malo ? '' : tx('p', x + o.w / 2, y + fs * 2.32, o.b) + (o.nz ? '<text class="p nz sr" font-size="' + (fs * .86).toFixed(1) + '" x="' + (x + o.w / 2).toFixed(1) + '" y="' + (y + fs * 3.3).toFixed(1) + '">' + esc(o.nz) + '</text>' : '')) + '</g>';
+      else s += '<g class="lb ra' + on + '" data-id="' + esc(o.id) + '" font-size="' + o.fr.toFixed(1) + '"><rect class="tl" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" rx="' + rx + '"/>' + o.nums.map((v, i) => tx('n', x + o.fr * .15 + (i % o.per + .5) * o.cw, y + o.fr * (1.08 + Math.floor(i / o.per) * 1.22), v)).join('') + '</g>';
     }
     ov.innerHTML = s;
     trasa(); bok(st, now, full); karta(now);
@@ -265,14 +280,14 @@
   function bok(st, now, full) {
     const d = new Date(Math.floor(now / 1440) * 864e5), DN = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
     $('.mp-clock').innerHTML = '<b>' + clk(Math.floor(now)) + '</b><span>' + DN[d.getUTCDay()] + '<br>' + H.E.dayLabel(Math.floor(now / 1440)) + '.' + d.getUTCFullYear() + '</span>';
-    const a = st.D.akt.length, n = st.D.all, key = [a, n, st.nj, st.ns, Math.floor(now), st.D.DB.exportAbs, tv].join();
+    const D = st.D, a = D.akt.length, n = D.all, aL = D.akt.filter(q => H.E.firmOf(q.v) === 'L').length, key = [D.f, a, n, st.nj, st.ns, Math.floor(now), st.D.DB.exportAbs, tv].join();
     if (key === bokKey && !full) return; bokKey = key;
-    $('.mp-count').innerHTML = '<h3>Vendingi aktywne</h3><div class="big"><b>' + a + '</b><span>z ' + n + '</span></div><div class="bar"><i style="width:' + (100 * st.nj / n).toFixed(1) + '%"></i><i class="b" style="width:' + (100 * st.ns / n).toFixed(1) + '%"></i></div><dl><div><dt>' + zn('jedzie') + 'jedzie</dt><dd class="a">' + st.nj + '</dd></div><div><dt>' + zn('stoi') + 'stoi</dt><dd class="b">' + st.ns + '</dd></div><div><dt class="bz">nieaktywne</dt><dd class="c">' + (n - a) + '</dd></div></dl>';
+    $('.mp-count').innerHTML = '<h3>' + (D.f === 'q' ? 'Vendingi aktywne' : D.f === 'l' ? 'Ledatel aktywne' : 'Q + L aktywne') + '</h3><div class="big"><b>' + a + '</b><span>z ' + n + '</span></div>' + (D.f === 'ql' ? '<p class="ql">Quattro <b>' + (a - aL) + '</b> z ' + (n - D.allL) + '<br>Ledatel <b>' + aL + '</b> z ' + D.allL + '</p>' : '') + '<div class="bar"><i style="width:' + (100 * st.nj / n).toFixed(1) + '%"></i><i class="b" style="width:' + (100 * st.ns / n).toFixed(1) + '%"></i></div><dl><div><dt>' + zn('jedzie') + 'jedzie</dt><dd class="a">' + st.nj + '</dd></div><div><dt>' + zn('stoi') + 'stoi</dt><dd class="b">' + st.ns + '</dd></div><div><dt class="bz">nieaktywne</dt><dd class="c">' + (n - a) + '</dd></div></dl>';
     const li = $('.mp-list'), nie = st.D.nie;
     li.innerHTML = '<div class="in">' + st.stoi.map(o => '<section data-c="' + esc(o.c) + '"><h4>' + esc(o.c) + ' <em>' + o.l.length + '</em></h4>' + o.l.map(z => '<div class="w"><b class="vn">' + esc(z.v) + '</b><span>' + opis(z, now) + '<small>' + rodz(z) + '</small></span></div>').join('') + '</section>').join('') +
       (tv ? '' : '<details' + (li.querySelector('details[open]') ? ' open' : '') + '><summary>Nieaktywne (' + nie.length + ')</summary>' + nie.map(q => { const r = q.r, g = r && r.gaps && r.gaps[r.gaps.length - 1]; return '<div class="w"><b class="vn">' + esc(q.v) + '</b><span>' + (r && r.repair ? 'w naprawie' : r && r.status === 'wylaczony' ? 'nie pojechał zgodnie z planem' : r && r.status === 'stoi' ? 'brak nowych wpisów w GREX' : 'nie ma w GREX') + (g ? ', ' + esc(g.cityPretty) : '') + '</span></div>'; }).join('') + '</details>') + '</div>';
     li.scrollTop = Math.min(listTop, li.scrollHeight);
-    const D = st.D.DB, e = D.exportAbs;
+    const e = D.DB.exportAbs;
     $('.mp-foot').innerHTML = 'GREX z ' + H.E.dayLabel(Math.floor(e / 1440)) + ' ' + clk(e) + '. Położenie według rozkładu, nie GPS.' + (st.bez.length ? ' Bez miejsca na mapie: VEN ' + st.bez.map(esc).join(', ') + '.' : '');
   }
   // na telewizorze lista sama powoli się przewija
@@ -288,7 +303,7 @@
     H = host; box = root; const z = Number(H.ls('mapa-napisy')); if (z) scale = z;
     if (!M) { if (!el) box.innerHTML = '<p class="empty">Wczytuję mapę linii…</p>'; if (!await wczytaj()) { box.innerHTML = '<p class="empty">' + err + '</p>'; return; } }
     if (H.state.tab !== 'mapa') return;
-    if (!el || !box.contains(el)) { szkielet(); el.classList.toggle('wgr', !!H.wgrywa); ruszaj(); if (window.VenMuzyka) { window.VenMuzyka.zmiana = muzyka; window.VenMuzyka.start(); muzyka(); } }
+    if (!el || !box.contains(el)) { szkielet(); el.classList.toggle('wgr', !!H.wgrywa); ruszaj(); firmy(); if (window.VenMuzyka) { window.VenMuzyka.zmiana = muzyka; window.VenMuzyka.start(); muzyka(); } }
     rysuj(true);
     if (!timer) timer = setInterval(() => { if (H.state.tab === 'mapa' && !document.hidden && !ruch.p.size) { try { rysuj(false); } catch (e) { console.error(e); } } }, 4000);
   }

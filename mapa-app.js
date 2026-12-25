@@ -21,7 +21,9 @@
     host.siec = JSON.parse(await V.zasob('siec', W.siec));
   }
   async function pliki() {
-    let zm = false; for (const n of ['dodatek', 'grex', 'pamiec']) { const s = await V.db.doc('pliki/' + n).get(), v = s.exists ? s.data().ver : null; if (v && (!P[n] || P[n].ver !== v)) { P[n] = await V.plik('pliki/' + n); zm = true; if (n === 'dodatek') { P.dod = JSON.parse(P[n].json); E.healDodatek(P.dod); } } } return zm;
+    // jedno małe zapytanie o wersje; same pliki pobierane tylko wtedy, gdy ktoś coś wgrał
+    const r = await V.sb.from('dokumenty').select('sciezka,ver').like('sciezka', 'pliki/%'); if (r.error) throw r.error;
+    let zm = false; for (const x of r.data) { const n = x.sciezka.slice(6); if (['dodatek', 'grex', 'pamiec'].indexOf(n) < 0 || (P[n] && P[n].wer === x.ver)) continue; const p = await V.plik(x.sciezka); if (!p) continue; p.wer = x.ver; if (n === 'dodatek') { P.dod = JSON.parse(p.json); E.healDodatek(P.dod); } P[n] = p; zm = true; } return zm;
   }
   // wybór Dodatku i przeliczenie jak w narzędziu (pickDods, rebuild)
   function przelicz() {
@@ -36,13 +38,19 @@
   async function pokaz() { V.ekran('mapa'); await window.VenMapaWidok.render(host, $('mapa')); }
   async function tik() {
     if (busy || !host.state.DB) return; busy = true;
-    try { if (++licz % 60 === 0) { await ustawZegar(); const w = await V.wersje(); if (w.narzedzie !== W.narzedzie || w.siec !== W.siec) { location.reload(); return; } } if (await pliki() || Math.floor(teraz() / DAY) !== dzien) { przelicz(); await pokaz(); } } catch (e) { console.warn('odświeżanie', e); }
+    try { if (++licz % 120 === 0) { await ustawZegar(); const w = await V.wersje(); if (w.narzedzie !== W.narzedzie || w.siec !== W.siec) { location.reload(); return; } } if (await pliki() || Math.floor(teraz() / DAY) !== dzien) { przelicz(); await pokaz(); } } catch (e) { console.warn('odświeżanie', e); }
     try { if (!(await V.sb.auth.getSession()).data.session) location.reload(); } catch (e) { /* za chwilę */ }
     busy = false;
+  }
+  // nowa wersja strony na serwerze: mapa odświeża się sama (ustawienia są zapamiętane), najwyżej raz na 10 minut
+  const moja = +((/[?&]v=(\d+)/.exec((document.querySelector('script[src*="mapa-app.js"]') || {}).src || '') || [])[1] || 0);
+  async function nowaStrona() {
+    try { const r = await fetch('mapa.html', { cache: 'no-store' }); if (!r.ok) return; const v = +((/mapa-app\.js\?v=(\d+)/.exec(await r.text()) || [])[1] || 0), o = +(ls('odsw') || 0);
+      if (moja && v > moja && Date.now() - o > 6e5) { ls('odsw', String(Date.now())); location.reload(); } } catch (e) { /* za chwilę */ }
   }
   if (window.__testSb) window.__host = host;
   V.start(async (k) => {
     host.wgrywa = k.ekran !== 'mapa'; await ustawZegar(); if (!E) await silnik(); await pliki(); if (!P.grex) throw new Error('Nie ma jeszcze wgranego GREX-a.');
-    przelicz(); await pokaz(); if (!cykl) { cykl = setInterval(tik, 30000); document.addEventListener('visibilitychange', () => { if (!document.hidden) tik(); }); }
+    przelicz(); await pokaz(); if (!cykl) { cykl = setInterval(tik, 15000); setInterval(nowaStrona, 3e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) tik(); }); }
   });
 })();
