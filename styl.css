@@ -17,18 +17,19 @@ input:focus-visible, button:focus-visible, .pl:focus-within { outline: 4px solid
 .mp-map { position: relative; overflow: hidden; touch-action: none; min-width: 0; }
 .mp-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; }
 .mp .kraj { fill: var(--m1); stroke: #2c5a62; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.mp .lin { fill: none; stroke: #24505a; stroke-width: .8; vector-effect: non-scaling-stroke; stroke-linejoin: round; opacity: .55; }
-.mp .lin.gl { stroke: #3a717c; stroke-width: 1.3; opacity: .7; }
+.mp .lin { fill: none; stroke: #4d8c98; stroke-width: 1.7; opacity: .75; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .mp .tr, .mp .tr0 { fill: none; stroke-width: 4; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; } .mp .tr0 { opacity: .35; }
 .mp .mi text { fill: #a9c4c6; font-weight: 500; paint-order: stroke; stroke: var(--m1); stroke-width: 3px; } .mp .mi circle { fill: #a9c4c6; }
 .mp-svg text { font-family: var(--font-body); }
-.mp .kr line { stroke-width: 1.4; opacity: .8; }
+.mp .kr line { stroke-width: 1.2; opacity: .6; }
 .mp .it, .mp .lb { cursor: pointer; }
 .mp .hal { opacity: .22; } .mp .kro { stroke: var(--m0); stroke-width: 1.5; } .mp .it path { stroke: var(--m0); stroke-width: 1.6; stroke-linejoin: round; }
 .mp .it.on .hal { opacity: .5; }
 .mp .kw { fill: #fff; stroke: var(--m0); stroke-width: 2; } .mp .kw.noc { fill: #c9d6ff; } .mp .zn { fill: #0a2126; stroke: none !important; } .mp .zk { width: 30px; height: 24px; margin-right: 6px; vertical-align: -5px; } .mp dt.bz { padding-left: 36px; }
 .mp .lb .tl { fill: #071a1f; stroke-width: 1.3; } .mp .lb .v { fill: #06181c; font-weight: 700; } .mp .lb .p { fill: #fff; font-weight: 600; }
 .mp .lb.sl .tl { fill: #dce9e8; stroke: #071a1f; } .mp .lb.sl .v { fill: #0a2126; } .mp .lb.sl .p { fill: #1d3f46; font-weight: 500; } .mp .lb.sl .n { fill: #0a2126; font-weight: 700; text-anchor: middle; }
+.mp .lb .nz { font-weight: 500; fill: #cfe0e0; } .mp .lb .sr { text-anchor: middle; } .mp .lb .prz { stroke: #8fa9ab; stroke-width: 1; fill: none; }
+.mp .kn { fill: #0a2126; font-weight: 700; text-anchor: middle; } .mp .it.on .kw { stroke: #ffd23f; }
 .mp .lb.on .tl { stroke: #fff; stroke-width: 2.6; }
 .mp-btns { position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; transition: opacity .3s; }
 .mp button { font: 600 15px/1 var(--font-body); color: var(--mi); background: #1b434b; border: 0; border-radius: 8px; min-width: 44px; height: 44px; padding: 0 14px; cursor: pointer; }

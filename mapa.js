@@ -3,7 +3,8 @@
   'use strict';
   const VM = window.VenMapa, NS = 'http://www.w3.org/2000/svg';
   const KOL = ['#ff6b6b', '#ffd23f', '#3ec9ff', '#7ee05f', '#ff8fd6', '#ffa040', '#a99bff', '#2fe0b5', '#f4f06a', '#6fa8ff'];
-  const MIASTA = ['Warszawa', 'Kraków', 'Łódź', 'Wrocław', 'Poznań', 'Gdynia', 'Szczecin', 'Bydgoszcz', 'Lublin', 'Białystok', 'Katowice', 'Kielce', 'Rzeszów', 'Olsztyn', 'Zielona Góra', 'Opole', 'Przemyśl', 'Świnoujście', 'Kołobrzeg', 'Suwałki', 'Chełm', 'Zakopane', 'Częstochowa', 'Radom', 'Toruń', 'Gorzów Wlkp.', 'Bielsko-Biała', 'Jelenia Góra', 'Słupsk', 'Terespol', 'Kutno'];
+  // na mapie tylko główne miasta (i te, w których coś stoi)
+  const MIASTA = ['Warszawa', 'Kraków', 'Łódź', 'Wrocław', 'Poznań', 'Gdynia', 'Szczecin', 'Lublin', 'Białystok', 'Katowice', 'Rzeszów', 'Olsztyn'];
   const PUNKT = { 'Warszawa': 'Warszawa Centralna', 'Kraków': 'Kraków Gł.', 'Łódź': 'Łódź Fabryczna', 'Wrocław': 'Wrocław Gł.', 'Poznań': 'Poznań Gł.', 'Gdynia': 'Gdynia Gł.', 'Gdańsk': 'Gdańsk Gł.', 'Szczecin': 'Szczecin Gł.', 'Bydgoszcz': 'Bydgoszcz Gł.', 'Lublin': 'Lublin Gł.', 'Olsztyn': 'Olsztyn Gł.', 'Opole': 'Opole Gł.', 'Toruń': 'Toruń Gł.' };
   let H = null, M = null, el = null, box = null, tv = true, sel = null, scale = 1, err = '', loading = null;
   let view = { k: 1, x: 0, y: 0 }, items = [], prevPos = new Map(), prevCol = new Map(), layoutAt = 0, sizeKey = '', timer = null, data = null, listTop = 0;
@@ -13,6 +14,9 @@
   const nowAbs = () => { if (window.__mapaTeraz) return window.__mapaTeraz; if (H.teraz) return H.teraz(); const d = new Date(); return H.E.dayNumFromDate(d) * 1440 + d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
   const clk = (a) => H.E.clock(a);
   const when = (a, now) => { const d = Math.floor(a / 1440), t = Math.floor(now / 1440); return (d === t ? '' : d === t + 1 ? 'jutro ' : H.E.dowLabel(d) + ' ' + H.E.dayLabel(d) + ' ') + clk(a); };
+  // kostka na mapie: VEN, pod nim numer pociągu, pod numerem nazwa
+  const nrP = (r) => r.tech ? 'techn.' : (/^\s*(\d+)/.exec(num(r)) || [0, num(r)])[1];
+  const naz = (r) => r.tech ? '' : num(r).replace(/^\s*\d+[\s/\d]*/, '').trim();
   const num = (r) => r.tech ? 'przejazd techniczny' : H.E.trainLabel(H.state.DB, r).replace(/\s*\([A-Z]{1,2}\d{1,3}\)\s*/gi, ' ').replace(/^(\d+) \d{2,3} (?=\D)/, '$1 ').trim() || 'przejazd techniczny';
 
   // ---------- dane: wszystkie automaty, liczone od nowa po każdym GREX-ie ----------
@@ -72,8 +76,8 @@
     const g = $('.geo');
     const pl = M.net.pl; let d = 'M'; for (let i = 0; i < pl.length; i += 2) d += pl[i] / 2 + ' ' + pl[i + 1] / 2 + 'L';
     S('path', { d: d.slice(0, -1) + 'Z', class: 'kraj' }, g);
-    let a = '', b = ''; M.ed.forEach((e, i) => { const s = 'M' + M.pts[i].map(p => p[0] + ' ' + p[1]).join('L'); if (e[3] >= 95) a += s; else b += s; });
-    S('path', { d: b, class: 'lin' }, g); S('path', { d: a, class: 'lin gl' }, g); S('path', { d: '', class: 'tr0' }, g); S('path', { d: '', class: 'tr' }, g);
+    let a = ''; M.ed.forEach((e, i) => { const s = 'M' + M.pts[i].map(p => p[0] + ' ' + p[1]).join('L'); if (e[3] >= 95) a += s; });
+    S('path', { d: a, class: 'lin gl' }, g); S('path', { d: '', class: 'tr0' }, g); S('path', { d: '', class: 'tr' }, g);
     el.querySelector('.mp-btns').addEventListener('click', e => { const b = e.target.closest('button'); if (b) klik(b.dataset.m); });
     gesty($('.mp-map'));
     $('.ov').addEventListener('click', e => { const t = e.target.closest('[data-id]'); if (t && !ruch.moved) wybierz(t.dataset.id); });
@@ -124,7 +128,7 @@
   const krzyz = (a, b) => { const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(a[0], a[1], b[0]) * o(a[0], a[1], b[1]) < 0 && o(b[0], b[1], a[0]) * o(b[0], b[1], a[1]) < 0; };
 
   // napisy odsuwane od siebie, z kreską do kropki
-  function rozloz(L, W, Hh, fs, miasta) {
+  function rozloz(L, W, Hh, fs, miasta, OB) {
     const KATY = []; for (let i = 0; i < 24; i++) KATY.push(i * Math.PI / 12);
     const R = [fs * 1.35, fs * 2, fs * 3, fs * 4.6, fs * 6.6, fs * 9, fs * 12, fs * 16, fs * 21];
     const kand = L.map(o => {
@@ -134,7 +138,7 @@
         if (b.x < 4 || b.y < 4 || b.x + b.w > W - 4 || b.y + b.h > Hh - 4 - (W < 620 ? 108 : 0)) continue;
         b.ex = Math.min(b.x + b.w, Math.max(b.x, o.sx)); b.ey = Math.min(b.y + b.h, Math.max(b.y, o.sy));
         let s = r * .55 + (ux < -.3 ? 1.5 : 0);
-        for (const q of L) { const z = q === o ? q.mr * .9 : q.mr + 3; if (q.sx > b.x - z && q.sx < b.x + b.w + z && q.sy > b.y - z && q.sy < b.y + b.h + z) s += 55; }
+        for (const q of OB) { const z = q === o ? q.mr * .9 : q.mr + 3; if (q.sx > b.x - z && q.sx < b.x + b.w + z && q.sy > b.y - z && q.sy < b.y + b.h + z) s += 55; }
         for (const m of miasta) { const n = nak(b, m, 1); if (n) s += 6 + n * .05; }
         const p = prevPos.get(o.id); if (p) { const dx = b.x - o.sx - p[0], dy = b.y - o.sy - p[1]; if (dx * dx + dy * dy < 9) s -= fs * 1.6; }
         b.s = s; c.push(b);
@@ -171,9 +175,8 @@
   }
 
   const IKONA = {
-    noc: '<rect class="kw noc" x="-10" y="-10" width="20" height="20" rx="4"/><path class="zn" d="M2.6 -6.6A7 7 0 1 0 6.6 2.9A5.6 5.6 0 0 1 2.6 -6.6Z"/>',
-    post: '<rect class="kw" x="-10" y="-10" width="20" height="20" rx="4"/><path class="zn" d="M-5.4 -5.6h3.6v11.2h-3.6zM1.8 -5.6h3.6v11.2h-3.6z"/>',
-    jedzie: '<circle class="hal" r="17"/><path d="M13 0L-8 -10.5L-3.6 0L-8 10.5Z"/>', stoiwtrasie: '<circle class="hal" r="17"/><circle r="8.5"/>'
+    stoi: '<rect class="kw" x="-10" y="-10" width="20" height="20" rx="4"/>',
+    jedzie: '<path d="M13 0L-8 -10.5L-3.6 0L-8 10.5Z"/>', stoiwtrasie: '<circle r="8.5"/>'
   };
   let last = null;
   function rysuj(full) {
@@ -187,54 +190,48 @@
     const ox = (W - (bb[2] - bb[0]) * k0) / 2, oy = (Hh - dol - (bb[3] - bb[1]) * k0) / 2;
     const X = (x) => (ox + (x - bb[0]) * k0) * view.k + view.x, Y = (y) => (oy + (y - bb[1]) * k0) * view.k + view.y;
     $('.geo').setAttribute('transform', 'translate(' + X(0) + ' ' + Y(0) + ') scale(' + k + ')');
-    const fs = Math.max(9.5, Math.min(W * .62, Hh) / 74) * scale;
+    const fs = Math.max(9.5, Math.min(W * .62, Hh) / 80) * scale;
     const ov = $('.ov'), malo = W < 620 && view.k < 2.4;   // telefon: na całej Polsce same numery, pełne napisy po przybliżeniu
     // miasta
     const wid = (x, y, z) => x > -z && y > -z && x < W + z && y < Hh + z;
-    const cit = []; const cs = fs * .92, MM = malo ? ['Warszawa', 'Kraków', 'Wrocław', 'Poznań', 'Gdynia', 'Szczecin', 'Lublin', 'Białystok'] : MIASTA;
+    const cit = []; const cs = fs * 1.02, MM = malo ? ['Warszawa', 'Kraków', 'Wrocław', 'Poznań', 'Gdynia', 'Szczecin', 'Lublin', 'Białystok'] : [...new Set(st.stoi.map(o => o.c).concat(MIASTA))];
     for (const c of MM) { const p = punkt(c); if (!p) continue; const x = X(p[0]), y = Y(p[1]); if (!wid(x, y, 60)) continue; const w = szer(c, cs, 500); const zaj = st.stoi.some(o => o.c === c); cit.push({ c, px: x, py: y, x: x + cs * (zaj ? 1.25 : .55), y: y - cs * .62, w, h: cs * 1.2 }); }
     // elementy
-    const L = [];
-    for (const o of st.jad) { const x = X(o.x), y = Y(o.y); if (!wid(x, y, 0)) continue; const a = (malo ? '' : 'VEN ') + o.vens.join(' + '), b = malo ? '' : num(o.run), wa = szer(a, fs, 700) + fs * .9, wb = malo ? 0 : szer(b, fs, 600) + fs * .9; L.push(Object.assign(o, { sx: x, sy: y, a, b, wa, w: wa + wb, h: fs * 1.62, mr: fs * (malo ? .55 : .72) })); }
+    const L = [], ST = [];
+    for (const o of st.jad) { const x = X(o.x), y = Y(o.y); if (!wid(x, y, 0)) continue; const a = (malo ? '' : 'VEN ') + o.vens.join(' + '), b = malo ? '' : nrP(o.run), c = malo ? '' : naz(o.run), w = Math.max(szer(a, fs, 700), szer(b, fs, 600), szer(c, fs * .86, 500)) + fs * .7; L.push(Object.assign(o, { sx: x, sy: y, a, b, nz: c, w, h: fs * (malo ? 1.62 : c ? 3.65 : 2.6), mr: fs * (malo ? .55 : .8) })); }
     for (const o of st.stoi) {
       const x = X(o.x), y = Y(o.y); if (!wid(x, y, 0)) continue;
-      const n = o.l.length, q = { id: o.id, t: 's', o, sx: x, sy: y, mr: fs * (malo ? .6 : .8) };
-      if (malo) { q.rows = [{ a: String(n), b: '' }]; q.wa = 0; q.w = szer(q.rows[0].a, fs, 700) + fs * .8; q.h = fs * 1.7; }
-      else if (n <= 2) { q.rows = o.l.map(z => ({ a: 'VEN ' + z.v, b: z.next ? when(z.next.depAbs, now) + '  ' + num(z.next) : o.c })); const wa = Math.max(...q.rows.map(r => szer(r.a, fs, 700))) + fs * .8; q.wa = wa; q.w = wa + Math.max(...q.rows.map(r => szer(r.b, fs, 500))) + fs * .8; q.h = n * fs * 1.5 + fs * .2; }
-      else { const cw = szer('000', fs, 700) + fs * .62, per = Math.max(3, Math.min(6, Math.ceil(Math.sqrt(n * 1.6)))); q.per = per; q.cw = cw; q.tyt = o.c + ' · stoi ' + n; q.nums = o.l.map(z => String(z.v)); q.w = Math.max(per * cw + fs * .5, szer(q.tyt, fs, 700) + fs); q.h = fs * 1.75 + Math.ceil(n / per) * fs * 1.45 + fs * .25; }
-      L.push(q);
+      const n = o.l.length, q = { id: o.id, t: 's', o, sx: x, sy: y, mr: fs * (malo ? .6 : .85) };
+      q.n = n; ST.push(q);
     }
     if (full) {
-      const poz = rozloz(L, W, Hh, fs, cit); prevPos.clear();
+      const poz = rozloz(L, W, Hh, fs, cit, L.concat(ST)); prevPos.clear();
       L.forEach((o, i) => { o.lx = poz[i].x; o.ly = poz[i].y; prevPos.set(o.id, [poz[i].x - o.sx, poz[i].y - o.sy]); });
       layoutAt = performance.now();
     } else L.forEach(o => { const p = prevPos.get(o.id) || [fs, -o.h / 2]; o.lx = o.sx + p[0]; o.ly = o.sy + p[1]; });
     koloruj(L, fs);
-    items = L;
+    items = L.concat(ST);
     let s = '<g class="mi" font-size="' + cs.toFixed(1) + '">';
     const zajete = new Set(st.stoi.map(o => o.c));
-    for (const c of cit) { const n = zajete.has(c.c) ? '' : '<circle cx="' + c.px.toFixed(1) + '" cy="' + c.py.toFixed(1) + '" r="' + (cs * .2).toFixed(1) + '"/>'; s += n; if (!(zajete.has(c.c) && !malo && (st.stoi.find(o => o.c === c.c).l.length > 2))) s += '<text x="' + c.x.toFixed(1) + '" y="' + (c.y + cs).toFixed(1) + '">' + esc(c.c) + '</text>'; }
+    for (const c of cit) { const n = zajete.has(c.c) ? '' : '<circle cx="' + c.px.toFixed(1) + '" cy="' + c.py.toFixed(1) + '" r="' + (cs * .2).toFixed(1) + '"/>'; s += n; s += '<text x="' + c.x.toFixed(1) + '" y="' + (c.y + cs).toFixed(1) + '">' + esc(c.c) + '</text>'; }
     s += '</g><g class="kr">';
     for (const o of L) { const ex = Math.min(o.lx + o.w, Math.max(o.lx, o.sx)), ey = Math.min(o.ly + o.h, Math.max(o.ly, o.sy)); s += '<line x1="' + o.sx.toFixed(1) + '" y1="' + o.sy.toFixed(1) + '" x2="' + ex.toFixed(1) + '" y2="' + ey.toFixed(1) + '" stroke="' + (o.kol || '#dfe8ea') + '"/>'; }
     s += '</g>';
-    for (const o of L) {
+    for (const o of items) {
       const on = sel === o.id ? ' on' : '';
       if (o.t === 'j') {
         s += '<g class="it' + on + '" data-id="' + esc(o.id) + '" fill="' + o.kol + '" transform="translate(' + o.sx.toFixed(1) + ' ' + o.sy.toFixed(1) + ') scale(' + (o.mr / 10).toFixed(3) + ')' + (o.dir === null ? '' : ' rotate(' + (o.dir * 180 / Math.PI).toFixed(0) + ')') + '">' + IKONA[o.dir === null ? 'stoiwtrasie' : 'jedzie'] + '</g>';
       } else {
-        const r = o.mr, noc = o.o.l.every(z => rodz(z) !== 'postój' && rodz(z) !== 'przystanek');
-        s += '<g class="it st' + on + '" data-id="' + esc(o.id) + '" transform="translate(' + o.sx.toFixed(1) + ' ' + o.sy.toFixed(1) + ') scale(' + (r / 10).toFixed(3) + ')">' + IKONA[noc ? 'noc' : 'post'] + '</g>';
+        const r = o.mr, b = r * 2;
+        s += '<g class="it st' + on + '" data-id="' + esc(o.id) + '"><rect class="kw" x="' + (o.sx - r).toFixed(1) + '" y="' + (o.sy - r).toFixed(1) + '" width="' + b.toFixed(1) + '" height="' + b.toFixed(1) + '" rx="' + (r * .4).toFixed(1) + '"/><text class="kn" font-size="' + (r * 1.45).toFixed(1) + '" x="' + o.sx.toFixed(1) + '" y="' + (o.sy + r * .52).toFixed(1) + '">' + o.n + '</text></g>';
       }
     }
     for (const o of L) {
       const on = sel === o.id ? ' on' : '', x = o.lx, y = o.ly, F = fs.toFixed(1), rx = (fs * .3).toFixed(1);
-      if (o.t === 'j') s += '<g class="lb' + on + '" data-id="' + esc(o.id) + '" font-size="' + F + '"><rect class="tl" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" rx="' + rx + '" stroke="' + o.kol + '"/><path fill="' + o.kol + '" d="M' + (x + fs * .3) + ' ' + y + 'h' + (o.wa - fs * .3) + (malo ? 'v' + o.h : 'v' + o.h) + 'h' + (-(o.wa - fs * .3)) + 'a' + rx + ' ' + rx + ' 0 0 1 -' + rx + ' -' + rx + 'v' + (-(o.h - fs * .6)) + 'a' + rx + ' ' + rx + ' 0 0 1 ' + rx + ' -' + rx + 'z"/><text class="v" x="' + (x + fs * .45).toFixed(1) + '" y="' + (y + fs * 1.17).toFixed(1) + '">' + esc(o.a) + '</text><text class="p" x="' + (x + o.wa + fs * .42).toFixed(1) + '" y="' + (y + fs * 1.17).toFixed(1) + '">' + esc(o.b) + '</text></g>';
-      else {
-        s += '<g class="lb sl' + on + '" data-id="' + esc(o.id) + '" font-size="' + F + '"><rect class="tl" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" rx="' + rx + '"/>';
-        if (o.rows) o.rows.forEach((r, i) => { const yy = y + fs * (1.18 + i * 1.5); s += '<text class="v" x="' + (x + fs * .4).toFixed(1) + '" y="' + yy.toFixed(1) + '">' + esc(r.a) + '</text><text class="p" x="' + (x + o.wa).toFixed(1) + '" y="' + yy.toFixed(1) + '" xml:space="preserve">' + esc(r.b) + '</text>'; });
-        else { s += '<text class="v" x="' + (x + fs * .5).toFixed(1) + '" y="' + (y + fs * 1.22).toFixed(1) + '">' + esc(o.tyt) + '</text>'; o.nums.forEach((n, i) => { s += '<text class="n" x="' + (x + fs * .25 + (i % o.per + .5) * o.cw).toFixed(1) + '" y="' + (y + fs * (2.85 + Math.floor(i / o.per) * 1.45)).toFixed(1) + '">' + n + '</text>'; }); }
-        s += '</g>';
-      }
+      const tx = (k, cx, ty, t) => '<text class="' + k + ' sr" x="' + cx.toFixed(1) + '" y="' + ty.toFixed(1) + '">' + esc(t) + '</text>', R = fs * .3, hg = malo ? o.h : fs * 1.34;
+      if (o.t === 'j') s += '<g class="lb' + on + '" data-id="' + esc(o.id) + '" font-size="' + F + '"><rect class="tl" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" rx="' + rx + '" stroke="' + o.kol + '"/>' +
+        (malo ? '<rect fill="' + o.kol + '" x="' + x + '" y="' + y + '" width="' + o.w + '" height="' + o.h + '" rx="' + rx + '"/>' : '<path fill="' + o.kol + '" d="M' + x + ' ' + (y + hg) + 'v' + (R - hg) + 'a' + R + ' ' + R + ' 0 0 1 ' + R + ' -' + R + 'h' + (o.w - 2 * R) + 'a' + R + ' ' + R + ' 0 0 1 ' + R + ' ' + R + 'v' + (hg - R) + 'z"/>') +
+        tx('v', x + o.w / 2, y + fs * (malo ? 1.13 : 1.04), o.a) + (malo ? '' : tx('p', x + o.w / 2, y + fs * 2.32, o.b) + (o.nz ? '<text class="p nz sr" font-size="' + (fs * .86).toFixed(1) + '" x="' + (x + o.w / 2).toFixed(1) + '" y="' + (y + fs * 3.3).toFixed(1) + '">' + esc(o.nz) + '</text>' : '')) + '</g>';
     }
     ov.innerHTML = s;
     trasa(); bok(st, now, full); karta(now);
@@ -265,7 +262,7 @@
     $('.mp-clock').innerHTML = '<b>' + clk(Math.floor(now)) + '</b><span>' + DN[d.getUTCDay()] + '<br>' + H.E.dayLabel(Math.floor(now / 1440)) + '.' + d.getUTCFullYear() + '</span>';
     const a = st.D.akt.length, n = st.D.all, key = [a, n, st.nj, st.ns, Math.floor(now), st.D.DB.exportAbs, tv].join();
     if (key === bokKey && !full) return; bokKey = key;
-    $('.mp-count').innerHTML = '<h3>Vendingi aktywne</h3><div class="big"><b>' + a + '</b><span>z ' + n + '</span></div><div class="bar"><i style="width:' + (100 * st.nj / n).toFixed(1) + '%"></i><i class="b" style="width:' + (100 * st.ns / n).toFixed(1) + '%"></i></div><dl><div><dt>' + zn('jedzie') + 'jedzie</dt><dd class="a">' + st.nj + '</dd></div><div><dt>' + zn('post') + 'postój</dt><dd class="b">' + st.np + '</dd></div><div><dt>' + zn('noc') + 'nocowanie</dt><dd class="b">' + (st.ns - st.np) + '</dd></div><div><dt class="bz">nieaktywne</dt><dd class="c">' + (n - a) + '</dd></div></dl>';
+    $('.mp-count').innerHTML = '<h3>Vendingi aktywne</h3><div class="big"><b>' + a + '</b><span>z ' + n + '</span></div><div class="bar"><i style="width:' + (100 * st.nj / n).toFixed(1) + '%"></i><i class="b" style="width:' + (100 * st.ns / n).toFixed(1) + '%"></i></div><dl><div><dt>' + zn('jedzie') + 'jedzie</dt><dd class="a">' + st.nj + '</dd></div><div><dt>' + zn('stoi') + 'stoi</dt><dd class="b">' + st.ns + '</dd></div><div><dt class="bz">nieaktywne</dt><dd class="c">' + (n - a) + '</dd></div></dl>';
     const li = $('.mp-list'), nie = st.D.nie;
     li.innerHTML = '<div class="in">' + st.stoi.map(o => '<section data-c="' + esc(o.c) + '"><h4>' + esc(o.c) + ' <em>' + o.l.length + '</em></h4>' + o.l.map(z => '<div class="w"><b class="vn">' + esc(z.v) + '</b><span>' + opis(z, now) + '<small>' + rodz(z) + '</small></span></div>').join('') + '</section>').join('') +
       (tv ? '' : '<details' + (li.querySelector('details[open]') ? ' open' : '') + '><summary>Nieaktywne (' + nie.length + ')</summary>' + nie.map(q => { const r = q.r, g = r && r.gaps && r.gaps[r.gaps.length - 1]; return '<div class="w"><b class="vn">' + esc(q.v) + '</b><span>' + (r && r.repair ? 'w naprawie' : r && r.status === 'wylaczony' ? 'nie pojechał zgodnie z planem' : r && r.status === 'stoi' ? 'brak nowych wpisów w GREX' : 'nie ma w GREX') + (g ? ', ' + esc(g.cityPretty) : '') + '</span></div>'; }).join('') + '</details>') + '</div>';
