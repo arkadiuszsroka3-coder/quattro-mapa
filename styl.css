@@ -56,3 +56,4 @@ input:focus-visible, button:focus-visible, .pl:focus-within { outline: 4px solid
 @media (max-width: 760px) { .mp-btns { left: 8px; right: 8px; bottom: 8px; flex-wrap: nowrap; gap: 5px; } .mp-btns button { padding: 0 6px; min-width: 40px; font-size: 14px; } .mp-btns button.main { flex: 1; } .mp-map { height: calc(118vw + 60px); max-height: 80vh; } }
 @media (min-width: 2600px) { .mp.tv .mp-side { zoom: 1.75; } }
 @media (max-width: 760px) { .mp-btns { flex-wrap: wrap; } .mp-map { height: calc(118vw + 110px); } }
+.mp-btns .muz { display: inline-flex; gap: 6px; } .mp-btns [aria-pressed=true] { background: #dce9e8; color: #0a2126; } .mp-muz { font-size: 12px; color: var(--ms); padding-top: 4px; }

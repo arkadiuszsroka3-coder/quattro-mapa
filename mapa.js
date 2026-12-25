@@ -70,8 +70,8 @@
   // ---------- szkielet ----------
   function szkielet() {
     box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g><g class="ov"></g></svg>' +
-      '<div class="mp-btns"><button type="button" data-m="in" aria-label="Przybliż">+</button><button type="button" data-m="out" aria-label="Oddal">−</button><button type="button" data-m="fit">Cała Polska</button><button type="button" data-m="sm" aria-label="Mniejsze napisy">A−</button><button type="button" data-m="lg" aria-label="Większe napisy">A+</button><button type="button" data-m="tv" class="main">Pełny ekran</button><button type="button" data-m="grex" class="wg">Narzędzie</button><button type="button" data-m="out2">Wyloguj</button></div><div class="mp-card hidden"></div></div>' +
-      '<aside class="mp-side"><div class="mp-clock"></div><div class="mp-count"></div><h3 class="mp-hl">Stoją, najbliższy odjazd</h3><div class="mp-list"></div><div class="mp-foot"></div></aside></div>';
+      '<div class="mp-btns"><button type="button" data-m="in" aria-label="Przybliż">+</button><button type="button" data-m="out" aria-label="Oddal">−</button><button type="button" data-m="fit">Cała Polska</button><button type="button" data-m="sm" aria-label="Mniejsze napisy">A−</button><button type="button" data-m="lg" aria-label="Większe napisy">A+</button><button type="button" data-m="tv" class="main">Pełny ekran</button><button type="button" data-m="muz" aria-pressed="false">♪ Muzyka</button><span class="muz" hidden><button type="button" data-m="nast">Następny</button><button type="button" data-m="cis" aria-label="Ciszej">♪−</button><button type="button" data-m="glo" aria-label="Głośniej">♪+</button></span><button type="button" data-m="grex" class="wg">Narzędzie</button><button type="button" data-m="out2">Wyloguj</button></div><div class="mp-card hidden"></div></div>' +
+      '<aside class="mp-side"><div class="mp-clock"></div><div class="mp-count"></div><h3 class="mp-hl">Stoją, najbliższy odjazd</h3><div class="mp-list"></div><div class="mp-foot"></div><div class="mp-muz" hidden></div></aside></div>';
     el = box.querySelector('.mp'); if (tv) el.classList.add('tv');
     const g = $('.geo');
     const pl = M.net.pl; let d = 'M'; for (let i = 0; i < pl.length; i += 2) d += pl[i] / 2 + ' ' + pl[i + 1] / 2 + 'L';
@@ -88,7 +88,12 @@
   function klik(m) {
     if (m === 'in') zoom(1.4); else if (m === 'out') zoom(1 / 1.4); else if (m === 'fit') { view = { k: 1, x: 0, y: 0 }; rysuj(true); }
     else if (m === 'sm' || m === 'lg') { scale = Math.min(2, Math.max(.6, scale * (m === 'lg' ? 1.12 : 1 / 1.12))); H.ls('mapa-napisy', String(scale)); rysuj(true); }
-    else if (m === 'tv') pelny(); else if (m === 'grex') H.wgraj(); else if (m === 'out2') H.wyloguj();
+    else if (m === 'tv') pelny(); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m === 'nast') window.VenMuzyka.nastepny(); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') H.wyloguj();
+  }
+  function muzyka() {
+    const z = window.VenMuzyka; if (!el || !z) return; const s = z.stan(), b = $('[data-m="muz"]');
+    b.setAttribute('aria-pressed', String(s.gra)); b.textContent = s.gra ? (s.czeka ? '♪ Kliknij, żeby grało' : '♪ Wyłącz muzykę') : '♪ Muzyka'; $('.muz').hidden = !s.gra;
+    const f = $('.mp-muz'); f.hidden = !s.gra; f.textContent = s.gra ? '♪ ' + s.tytul + ' – Kevin MacLeod (incompetech.com), CC BY 3.0. Głośność ' + Math.round(s.glos * 100) + '%.' : '';
   }
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   function pelny() { const d = document.documentElement; try { const p = fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (d.requestFullscreen || d.webkitRequestFullscreen).call(d); if (p && p.catch) p.catch(() => {}); } catch (e) { /* bez pełnego ekranu */ } }
@@ -283,7 +288,7 @@
     H = host; box = root; const z = Number(H.ls('mapa-napisy')); if (z) scale = z;
     if (!M) { if (!el) box.innerHTML = '<p class="empty">Wczytuję mapę linii…</p>'; if (!await wczytaj()) { box.innerHTML = '<p class="empty">' + err + '</p>'; return; } }
     if (H.state.tab !== 'mapa') return;
-    if (!el || !box.contains(el)) { szkielet(); el.classList.toggle('wgr', !!H.wgrywa); ruszaj(); }
+    if (!el || !box.contains(el)) { szkielet(); el.classList.toggle('wgr', !!H.wgrywa); ruszaj(); if (window.VenMuzyka) { window.VenMuzyka.zmiana = muzyka; window.VenMuzyka.start(); muzyka(); } }
     rysuj(true);
     if (!timer) timer = setInterval(() => { if (H.state.tab === 'mapa' && !document.hidden && !ruch.p.size) { try { rysuj(false); } catch (e) { console.error(e); } } }, 4000);
   }
