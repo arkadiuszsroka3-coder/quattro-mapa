@@ -91,8 +91,8 @@
     sizeKey = '';
   }
   function klik(m) {
-    if (m === 'in') zoom(1.4); else if (m === 'out') zoom(1 / 1.4); else if (m === 'fit') { view = { k: 1, x: 0, y: 0 }; rysuj(true); }
-    else if (m === 'sm' || m === 'lg') { scale = Math.min(2, Math.max(.6, scale * (m === 'lg' ? 1.12 : 1 / 1.12))); H.ls('mapa-napisy', String(scale)); rysuj(true); }
+    if (m === 'in') zoom(1.1); else if (m === 'out') zoom(1 / 1.1); else if (m === 'fit') { view = { k: 1, x: 0, y: 0 }; rysuj(true); }
+    else if (m === 'sm' || m === 'lg') { scale = Math.min(2, Math.max(.6, scale * (m === 'lg' ? 1.04 : 1 / 1.04))); H.ls('mapa-napisy', String(scale)); rysuj(true); }
     else if (m.slice(0, 2) === 'f-') { firma = m.slice(2); H.ls('firma', firma); sel = null; last = null; firmy(); rysuj(true); } else if (m === 'tv') pelny(); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m === 'nast') window.VenMuzyka.nastepny(); else if (m === 'nie') window.VenMuzyka.nieGraj(); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') H.wyloguj();
   }
   function firmy() { for (const f in FIRMY) $('[data-m="f-' + f + '"]').setAttribute('aria-pressed', String(f === jakie())); }
@@ -112,7 +112,7 @@
   // ---------- przybliżanie i przesuwanie ----------
   const ruch = { p: new Map(), moved: false };
   function gesty(m) {
-    m.addEventListener('wheel', e => { if (!tv && !e.ctrlKey && view.k === 1 && e.deltaY > 0) return; e.preventDefault(); const r = m.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * .0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    m.addEventListener('wheel', e => { if (!tv && !e.ctrlKey && view.k === 1 && e.deltaY > 0) return; e.preventDefault(); const r = m.getBoundingClientRect(); zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 30 : 1))) * .001), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
     m.addEventListener('pointerdown', e => { if (e.target.closest('button,.mp-card')) return; ruch.p.set(e.pointerId, [e.clientX, e.clientY]); if (ruch.p.size === 1) ruch.moved = false; });
     m.addEventListener('pointermove', e => {
       const o = ruch.p.get(e.pointerId); if (!o) return;
@@ -127,7 +127,7 @@
   function zoom(f, cx, cy, soft) {
     const m = $('.mp-map'), W = m.clientWidth, Hh = m.clientHeight; if (cx === undefined) { cx = W / 2; cy = Hh / 2; }
     const k = Math.min(12, Math.max(1, view.k * f)), q = k / view.k; view = { k, x: cx - (cx - view.x) * q, y: cy - (cy - view.y) * q };
-    if (k === 1) view = { k: 1, x: 0, y: 0 };
+    if (k < 1.02) view = { k: 1, x: 0, y: 0 };
     if (soft) lekko(); else rysuj(true);
   }
 
