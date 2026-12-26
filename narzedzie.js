@@ -50,7 +50,9 @@
     // wbudowane pliki narzędzia (dodatki/…) są w bazie, za logowaniem
     window.fetch = async (u, o) => { const m = /^dodatki\/([\w.]+)/.exec(typeof u === 'string' ? u : ''); if (!m) return stare(u, o); try { return new Response(await V.zasob('dodatki/' + m[1], w['dodatki/' + m[1]])); } catch (e) { return new Response('', { status: 404 }); } };
     window.claude = { use: async (n) => n === 'db' ? V.db : n === 'user' ? { canEdit: async () => k.wgrywa } : null };
-    document.open(); document.write(html); document.close();
+    // wygląd: arkusz z numerem wersji i motyw (ciemny / jasny) ustawiony od razu, bez mignięcia
+    const motyw = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', strona = html.replace('href="narzedzie.css"', 'href="narzedzie.css?v=' + moja + '"').replace('<html lang="pl">', '<html lang="pl" data-theme="' + motyw + '">');
+    document.open(); document.write(strona); document.close();
     window.addEventListener('message', planGotowy); for (const t of ['pointerdown', 'keydown', 'scroll']) window.addEventListener(t, () => { ruch = Date.now(); }, { passive: true, capture: true });
     setInterval(nowaWersja, 3e5); document.addEventListener('visibilitychange', nowaWersja);
     if (k.wgrywa) {
