@@ -13,9 +13,9 @@
     if (przycisk) { const b = document.createElement('button'); b.textContent = przycisk[0]; b.style.cssText = 'font:600 14px system-ui,sans-serif;height:34px;padding:0 14px;border:0;border-radius:7px;background:#ffd23f;color:#1c1600;cursor:pointer'; b.onclick = przycisk[1]; pasek.appendChild(b); }
     document.body.appendChild(pasek); if (sek) pasekT = setTimeout(() => info(''), sek * 1000);
   }
-  // Plan dla mapy (telewizora): liczony tutaj, w tle, po każdym nowym GREX-ie, Dodatku i raz na dobę.
+  // Plan dla mapy: liczony tutaj, w tle, po każdym nowym GREX-ie, Dodatku i raz na dobę.
   let ramka = null, planCzas = 0, planKl = '', planOd = 0, planZle = 0, planPokaz = false, wgrane = 0;
-  const CZEKAJ = 'Nie wyłączaj strony przez 2 minuty. Przygotowuję mapę dla telewizora.';
+  const CZEKAJ = 'Nie wyłączaj strony przez 2 minuty. Przygotowuję mapę.';
   // wybrany plik GREX albo Dodatek: komunikat od razu, zanim narzędzie skończy czytać
   function wgrywanie(e) { const f = e.type === 'drop' ? e.dataTransfer && e.dataTransfer.files : /^f-(dane|dod)$/.test(e.target.id || '') ? e.target.files : null; if (!f || ![...f].some(x => /\.xlsx$/i.test(x.name))) return; wgrane = Date.now(); planPokaz = true; info(CZEKAJ, 0, null, true); }
   function planStan() {
@@ -32,7 +32,7 @@
     if (Date.now() - planOd < 8000 || Date.now() - planCzas < Math.min(6e5, 3e4 * (planZle + 1))) return;
     planCzas = Date.now(); ramka = document.createElement('iframe'); ramka.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden'; ramka.setAttribute('aria-hidden', 'true'); ramka.tabIndex = -1; ramka.src = 'plan.html?v=' + Date.now().toString(36); document.body.appendChild(ramka);
   }
-  function planKoniec(w) { if (ramka) ramka.remove(); ramka = null; const ok = w === 'ok' || w === 'jest'; if (!ok) planZle++; if (planPokaz) { info(ok ? 'Gotowe. Możesz zamknąć stronę.' : planZle > 2 ? 'Nie udało się przygotować mapy dla telewizora. Próbuję dalej, telewizor pokazuje poprzednią.' : CZEKAJ, ok ? 10 : 0, null, !ok && planZle <= 2); if (ok) planPokaz = false; } V.sprawdz(); }
+  function planKoniec(w) { if (ramka) ramka.remove(); ramka = null; const ok = w === 'ok' || w === 'jest'; if (!ok) planZle++; if (planPokaz) { info(ok ? 'Gotowe. Możesz zamknąć stronę.' : planZle > 2 ? 'Nie udało się przygotować mapy. Próbuję dalej, mapa pokazuje poprzedni plan.' : CZEKAJ, ok ? 10 : 0, null, !ok && planZle <= 2); if (ok) planPokaz = false; } V.sprawdz(); }
   function planGotowy(e) { if (e.origin === location.origin && e.data && e.data.venPlan && ramka && e.source === ramka.contentWindow) planKoniec(e.data.venPlan); }
   // nowa wersja narzędzia: odświeża się sama, gdy nikt z niej nie korzysta; inaczej pokazuje przycisk
   let ruch = Date.now(), nowaJest = false;
@@ -45,7 +45,6 @@
     } catch (e) { /* za chwilę */ }
   }
   async function otworz(k) {
-    if (k.ekran === 'mapa') { location.replace('mapa.html'); return; }
     const w = await V.wersje(); if (!w.narzedzie || location.hash === '#aktualizacja') { if (k.admin) { V.ekran('start'); return; } if (!w.narzedzie) { V.info('Narzędzie nie jest jeszcze gotowe.', true); return; } }
     const html = await V.zasob('narzedzie', w.narzedzie), stare = window.fetch.bind(window);
     // wbudowane pliki narzędzia (dodatki/…) są w bazie, za logowaniem

@@ -28,7 +28,7 @@
     window.VenMapa.clear(); D.dzien = day; return D.DB = DB;
   };
 
-  // czas zawsze polski i z serwera (telewizory miewają zły zegar i strefę)
+  // czas zawsze polski i z serwera (komputery miewają zły zegar i strefę)
   let zegar = 0; const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' });
   D.teraz = () => { const o = {}; for (const p of fmt.formatToParts(new Date(Date.now() + zegar))) o[p.type] = +p.value; return Date.UTC(o.year, o.month - 1, o.day) / 864e5 * DAY + (o.hour % 24) * 60 + o.minute + o.second / 60; };
   D.ustawZegar = async () => { const t0 = Date.now(), r = await V.sb.rpc('czas'); if (!r.error && r.data) { const s = Date.parse(r.data); if (s) zegar = s - (t0 + Date.now()) / 2; } };

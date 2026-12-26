@@ -81,7 +81,7 @@
       const s = (await sb.auth.getSession()).data.session; if (!s && zapisana()) { V.info('Brak połączenia z internetem. Próbuję ponownie…', true); setTimeout(idz, Math.min(30000, 5000 * ++proba)); return; } if (!s) { V.ekran('log'); $('login').focus(); return; }
       V.info('Wczytuję…');
       try {
-        const k = ok(await sb.from('konta').select('wgrywa,admin,ekran').eq('user_id', s.user.id).maybeSingle()); if (!k) { V.info('To konto nie ma jeszcze dostępu.', true); return; }
+        const k = ok(await sb.from('konta').select('wgrywa,admin').eq('user_id', s.user.id).maybeSingle()); if (!k) { V.info('To konto nie ma jeszcze dostępu.', true); return; }
         V.konto = k; await dalej(k);
       } catch (e) { console.error(e); V.info(V.blad(e) + ' Próbuję ponownie…', true); setTimeout(idz, Math.min(60000, 5000 * ++proba)); }
     };

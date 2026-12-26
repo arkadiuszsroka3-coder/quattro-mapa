@@ -44,7 +44,7 @@
   }
   // rozpakowanie na mapie: te same nazwy pól, jakich używa rysowanie
   function czytaj(o) {
-    // trasy i kursy rozpakowywane pojedynczo, tylko dla dnia, który jest na ekranie (mało pamięci na telewizorze)
+    // trasy i kursy rozpakowywane pojedynczo, tylko dla dnia, który jest na ekranie (mało pamięci)
     let S = [], R = [], ost = null;
     const trasa = (n) => S[n] || (S[n] = ((s) => { const p = [], stops = []; for (let i = 0; i < s.p.length; i += 3) p.push([s.p[i], s.p[i + 1], s.p[i + 2], 0]); for (let i = 0; i < s.s.length; i += 3) stops.push({ n: s.s[i], i: s.s[i + 1], j: s.s[i + 2] }); return { p, stops }; })(o.S[n]));
     const kurs = (n) => R[n] || (R[n] = ((r) => { const B = []; if (r[8]) for (let i = 0; i < r[8].length; i += 2) B.push([r[8][i], r[8][i + 1]]); const x = { key: r[0], depAbs: r[1], arrAbs: r[2], from: r[3], to: r[4], nm: r[5], tech: !!(r[6] & 1), predicted: !!(r[6] & 2), timeUnknown: !!(r[6] & 4), estimated: !!(r[6] & 8), B }; Object.defineProperty(x, 'T', { get: () => r[7] < 0 ? null : trasa(r[7]) }); return x; })(o.R[n]));
