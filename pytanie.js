@@ -10,6 +10,8 @@
   }
   V.pytania = {
     stan: () => wyslij({ typ: 'stan' }),
+    // łączne zużycie wszystkich w bieżącym okresie: { koszt, kwota, pytan, odnowienie }
+    zuzycie: async () => { const r = await V.sb.rpc('pytania_zuzycie_razem'); if (r.error) throw r.error; return r.data; },
     // dane: { pytanie, stan, lista, dane, rozmowa, dokladniej }; czytaj(nazwa, parametry) zwraca tekst z zakładki narzędzia
     async zapytaj(dane, czytaj, signal) {
       let r = await wyslij(Object.assign({ typ: 'pytanie' }, dane), signal);
