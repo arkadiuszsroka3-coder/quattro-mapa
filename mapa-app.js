@@ -34,9 +34,12 @@
     try { const r = await fetch('mapa.html', { cache: 'no-store' }); if (!r.ok) return; const v = +((/mapa-app\.js\?v=(\d+)/.exec(await r.text()) || [])[1] || 0), o = +(ls('odsw') || 0);
       if (moja && v > moja && Date.now() - o > 6e5) { ls('odsw', String(Date.now())); location.reload(); } } catch (e) { /* za chwilę */ }
   }
+  // konto tv: komputer nie gasi ekranu, dopóki mapa jest otwarta (przeglądarka zwalnia blokadę po schowaniu karty, więc bierzemy ją ponownie)
+  let blokada = null; async function nieGas() { if (!tylkoTv || document.hidden || !navigator.wakeLock || (blokada && !blokada.released)) return; try { blokada = await navigator.wakeLock.request('screen'); } catch (e) { /* system nie pozwala */ } }
   if (window.__testSb !== undefined) window.__host = host;
   V.start(async (k) => {
     tylkoTv = host.oszczednie = k.ekran === 'mapa'; host.wgrywa = !tylkoTv; await D.ustawZegar(); await dane(); await pokaz();
-    if (!cykl) { cykl = setInterval(tik, tylkoTv ? 30000 : 15000); setInterval(nowaStrona, 3e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) tik(); }); }
+    if (!cykl) { cykl = setInterval(tik, tylkoTv ? 30000 : 15000); setInterval(nowaStrona, 3e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) { nieGas(); tik(); } }); setInterval(nieGas, 6e4); }
+    nieGas();
   });
 })();
