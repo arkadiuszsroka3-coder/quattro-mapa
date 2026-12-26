@@ -50,7 +50,7 @@ input:focus-visible, button:focus-visible, .pl:focus-within { outline: 4px solid
 .fir { display: inline-flex; gap: 2px; } .fir button { min-width: 44px; border-radius: 0; } .fir button:first-child { border-radius: 8px 0 0 8px; } .fir button:last-child { border-radius: 0 8px 8px 0; } .mp .ql { margin: 4px 0 0; color: var(--ms); font-size: .95em; } .mp .ql b { color: var(--mi); }
 @media (max-width: 760px) { .mp-side, .mp.tv .mp-side { min-height: auto; height: auto; } .mp-list, .mp-menu { flex: none; overflow: visible; } }
 /* Panel: duży zegar i data, liczby, ogłoszenia (1/3 panelu), małe przyciski – wszystko stale widoczne */
-.mp-side { justify-content: space-between; gap: 8px; overflow: hidden; } .mp-side > * { flex: none; min-width: 0; }
+.mp-side { justify-content: flex-start; gap: 8px; overflow: hidden; } .mp-side > * { flex: none; min-width: 0; }
 .mp-clock b { display: block; font: 700 90px/.86 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; } .mp-clock span { display: block; margin-top: 8px; font: 600 26px/1.1 var(--font-display); color: var(--mi); white-space: nowrap; }
 .mp-count .big { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; } .mp-count .big b { font: 700 58px/.9 var(--font-display); color: #ffd23f; font-variant-numeric: tabular-nums; } .mp-count .big span { font: 600 26px/1 var(--font-display); } .mp-count h3 { margin-left: auto; font-size: 13px; line-height: 1.15; text-align: right; } .mp-count .ql { font-size: 14px; white-space: nowrap; }
 .mp-count .bar { height: 7px; margin: 7px 0 5px; } .mp-count dl { display: flex; justify-content: space-between; gap: 8px; } .mp-count dl div { display: flex; align-items: baseline; gap: 5px; } .mp dt { color: var(--ms); font-size: 13px; } .mp dd { margin: 0; font: 700 22px/1 var(--font-display); } .mp dd.a { color: #ffd23f; } .mp dd.c { color: var(--ms); }
@@ -67,3 +67,9 @@ input:focus-visible, button:focus-visible, .pl:focus-within { outline: 4px solid
 @media (max-height: 620px) and (min-width: 761px) { .mp-side, .mp.tv .mp-side { padding: 8px 12px 5px; gap: 4px; } .mp-count .big b { font-size: 34px; } .mp-count .big span { font-size: 20px; } .mp-count h3 { font-size: 11px; } .mp-count .ql { font-size: 12px; } .mp-count .bar { height: 5px; margin: 4px 0 3px; } .mp dd { font-size: 17px; } .mp-ogl { height: 29%; padding: 7px 10px; } .mp-ogl p:first-child { font-size: 18px; padding-bottom: 5px; margin-bottom: 5px; } .mp-ogl p { font-size: 12px; margin-bottom: 4px; } .mp .mp-menu button { font-size: 11px; height: 25px; } .mp-foot, .mp-muz { font-size: 8.5px; line-height: 1.2; } .mp-clock span { margin-top: 4px; } }
 .mp-ogl em { font-style: normal; white-space: nowrap; color: #8fd3e0; }
 .mp-svg { will-change: transform; } .mp-svg.gora { pointer-events: none; } .mp-svg.gora [data-id] { pointer-events: auto; }
+/* Przyciski zawsze w tym samym miejscu: wolna przestrzeń jest tylko wokół liczb, podpisy mają stałą wysokość */
+.mp-side > .mp-count { margin: auto 0; } .mp-foot { height: 2.6em; overflow: hidden; margin: 0; } .mp-side > .mp-muz { height: 2.6em; overflow: hidden; }
+.mp .tv1 { display: none; } .mp.kontotv .tv1 { display: block; }
+.mp-side > .mp-ogl { flex: 0 1 auto; min-height: 60px; }
+@media (max-height: 620px) and (min-width: 761px) { .mp-foot { height: 1.25em; white-space: nowrap; text-overflow: ellipsis; } }
+@media (max-width: 760px) { .mp-side > .mp-ogl { flex: none; } }

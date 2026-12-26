@@ -80,14 +80,14 @@
   }
 
   // ---------- szkielet ----------
-  const PRZ = (l) => l.map(b => '<button type="button" data-m="' + b[0] + '"' + (b[0] === 'grex' ? ' class="wg"' : '') + ' title="' + b[2] + '" aria-label="' + b[2] + '">' + b[1] + '</button>').join('');
+  const PRZ = (l) => l.map(b => '<button type="button" data-m="' + b[0] + '"' + (b[0] === 'grex' ? ' class="wg"' : b[0] === 'noc' ? ' class="tv1"' : '') + ' title="' + b[2] + '" aria-label="' + b[2] + '">' + b[1] + '</button>').join('');
   function szkielet() {
     box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g></svg><svg class="mp-svg gora" aria-hidden="true"><g class="ov"></g></svg>' +
       '<div class="mp-card hidden"></div></div>' +
       '<aside class="mp-side"><div class="mp-clock"><b></b><span></span></div><div class="mp-count"></div><section class="mp-ogl" aria-label="Ogłoszenia" aria-live="polite"></section>' +
       '<div class="mp-menu"><div class="rz">' + PRZ([['f-q', 'Q', 'Tylko Quattro'], ['f-l', 'L', 'Tylko Ledatel'], ['f-ql', 'Q+L', 'Quattro i Ledatel'], ['in', '+', 'Przybliż'], ['out', '−', 'Oddal'], ['fit', 'Polska', 'Cała Polska'], ['sm', 'A−', 'Mniejsze napisy'], ['lg', 'A+', 'Większe napisy']]) +
       '</div><div class="rz">' + PRZ([['muz', '♪ Muzyka', 'Włącz albo wyłącz muzykę'], ['cis', '♪−', 'Muzyka ciszej'], ['glo', '♪+', 'Muzyka głośniej'], ['nast', 'Następny', 'Następny utwór'], ['nie', 'Nie graj', 'Nie graj więcej tego utworu']]) +
-      '</div><div class="rz">' + PRZ([['mowa', 'Głos', 'Włącz albo wyłącz komunikaty głosowe'], ['tv', 'Pełny ekran', 'Pełny ekran'], ['grex', 'Narzędzie', 'Przejdź do narzędzia'], ['out2', 'Wyloguj', 'Wyloguj']]) + '</div></div><div class="mp-foot"></div><div class="mp-muz" hidden></div></aside></div>';
+      '</div><div class="rz">' + PRZ([['mowa', 'Głos', 'Włącz albo wyłącz komunikaty głosowe'], ['noc', 'Cisza 22–6', 'Cisza nocna: od 22:00 do 6:00 bez głosu i muzyki'], ['tv', 'Pełny ekran', 'Pełny ekran'], ['grex', 'Narzędzie', 'Przejdź do narzędzia'], ['out2', 'Wyloguj', 'Wyloguj']]) + '</div></div><div class="mp-foot"></div><div class="mp-muz"></div></aside></div>';
     el = box.querySelector('.mp'); if (tv) el.classList.add('tv');
     const g = $('.geo');
     const pl = M.net.pl; let d = 'M'; for (let i = 0; i < pl.length; i += 2) d += pl[i] / 2 + ' ' + pl[i + 1] / 2 + 'L';
@@ -131,13 +131,20 @@
     const b = $('[data-m="' + m + '"]'); b.classList.add('wc'); setTimeout(() => b.classList.remove('wc'), 220);
     if (m === 'in') zoom(1.1, undefined, undefined, false, true); else if (m === 'out') zoom(1 / 1.1, undefined, undefined, false, true); else if (m === 'fit') { view = { k: 1, x: 0, y: 0 }; potem(); }
     else if (m === 'sm' || m === 'lg') { scale = Math.min(2, Math.max(.6, scale * (m === 'lg' ? 1.04 : 1 / 1.04))); H.ls('mapa-napisy', String(scale)); potem(); }
-    else if (m.slice(0, 2) === 'f-') { firma = m.slice(2); H.ls('firma', firma); sel = null; last = null; firmy(); potem(); } else if (m === 'tv') pelny(); else if (m === 'mowa') window.VenGlos.przelacz(ogl[ogl.length - 1]); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m === 'nast') window.VenMuzyka.nastepny(); else if (m === 'nie') window.VenMuzyka.nieGraj(); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') { const w = $('[data-m="out2"]'); if (w.dataset.pewne) H.wyloguj(); else { w.dataset.pewne = '1'; w.textContent = 'Na pewno?'; setTimeout(() => { delete w.dataset.pewne; w.textContent = 'Wyloguj'; }, 5000); } }
+    else if (m.slice(0, 2) === 'f-') { firma = m.slice(2); H.ls('firma', firma); sel = null; last = null; firmy(); potem(); } else if (m === 'tv') pelny(); else if (m === 'noc') { H.ls('noc', H.ls('noc') === '1' ? '0' : '1'); cisza(nowAbs()); } else if (m === 'mowa') window.VenGlos.przelacz(ogl[ogl.length - 1]); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m === 'nast') window.VenMuzyka.nastepny(); else if (m === 'nie') window.VenMuzyka.nieGraj(); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') { const w = $('[data-m="out2"]'); if (w.dataset.pewne) H.wyloguj(); else { w.dataset.pewne = '1'; w.textContent = 'Na pewno?'; setTimeout(() => { delete w.dataset.pewne; w.textContent = 'Wyloguj'; }, 5000); } }
   }
   function firmy() { for (const f in FIRMY) $('[data-m="f-' + f + '"]').setAttribute('aria-pressed', String(f === jakie())); }
+  // Cisza nocna (tylko konto tv): przycisk włącza tryb, w którym od 22:00 do 6:00 nie ma głosu ani muzyki. Mapa i napisy działają dalej.
+  let nocKl = '';
+  function cisza(now) {
+    if (!el || !H.oszczednie) return; const wl = H.ls('noc') === '1', g = Math.floor(now % 1440 / 60), jest = wl && (g >= 22 || g < 6), kl = wl + '|' + jest; if (kl === nocKl) return; nocKl = kl;
+    if (window.VenGlos) window.VenGlos.cisza(jest); if (window.VenMuzyka) window.VenMuzyka.cisza(jest);
+    const b = $('[data-m="noc"]'); b.setAttribute('aria-pressed', String(wl)); b.textContent = jest ? 'Cisza do 6' : 'Cisza 22–6'; muzyka();
+  }
   function muzyka() {
     const z = window.VenMuzyka; if (!el || !z) return; const s = z.stan(), b = $('[data-m="muz"]');
     b.setAttribute('aria-pressed', String(s.gra)); b.textContent = s.gra && s.czeka ? '♪ Kliknij!' : '♪ Muzyka'; for (const k of ['cis', 'glo', 'nast', 'nie']) $('[data-m="' + k + '"]').disabled = !s.gra;
-    const f = $('.mp-muz'); f.hidden = !s.gra; f.textContent = s.gra ? '♪ ' + s.tytul + ' – ' + s.autor + ' (' + Math.round(s.glos * 100) + '%)' : '';
+    const f = $('.mp-muz'), t = s.noc ? 'Cisza nocna do 6:00. Głos i muzyka wrócą same.' : s.gra ? '♪ ' + s.tytul + ' – ' + s.autor + ' (' + Math.round(s.glos * 100) + '%)' : ''; if (f.textContent !== t) f.textContent = t;
   }
   function glos() {
     const z = window.VenGlos; if (!el || !z) return; const s = z.stan(), b = $('[data-m="mowa"]');
@@ -409,6 +416,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   const rodz = (z) => z.dur === null ? 'stoi' : z.dur >= 240 ? 'nocowanie' : z.dur >= 150 ? 'postój' : 'przystanek';
   const opis = (z, now) => z.next ? '<b>' + when(z.next.depAbs, now) + '</b> ' + esc(num(z.next)) + ' <i>→ ' + esc(H.E.prettyCity(z.next.to)) + '</i>' : 'dalszy kurs nieznany';
   function bokZegar(now) {
+    cisza(now);
     const d = new Date(Math.floor(now / 1440) * 864e5), DN = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
     zegar(clk(Math.floor(now)), DN[d.getUTCDay()] + ' ' + H.E.dayLabel(Math.floor(now / 1440)) + '.' + d.getUTCFullYear());
   }
@@ -432,7 +440,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     H = host; box = root; const z = Number(H.ls('mapa-napisy')); if (z) scale = z;
     if (!M || !!M.gotowe !== !!H.plan) { if (!el) box.innerHTML = '<p class="empty">Wczytuję mapę linii…</p>'; if (!await wczytaj()) { box.innerHTML = '<p class="empty">' + err + '</p>'; return; } }
     if (H.state.tab !== 'mapa') return;
-    if (!el || !box.contains(el)) { szkielet(); el.classList.toggle('wgr', !!H.wgrywa); ruszaj(); firmy(); if (window.VenMuzyka) { window.VenMuzyka.zmiana = muzyka; window.VenMuzyka.start(); muzyka(); } if (window.VenGlos) { window.VenGlos.zmiana = glos; glos(); window.VenGlos.start(); } }
+    if (!el || !box.contains(el)) { szkielet(); el.classList.toggle('wgr', !!H.wgrywa); el.classList.toggle('kontotv', !!H.oszczednie); nocKl = ''; cisza(nowAbs()); ruszaj(); firmy(); if (window.VenMuzyka) { window.VenMuzyka.zmiana = muzyka; window.VenMuzyka.start(); muzyka(); } if (window.VenGlos) { window.VenGlos.zmiana = glos; glos(); window.VenGlos.start(); } }
     rysuj(true); slij(15000); if (!sygnal) sygnal = setInterval(() => { dz.n = Math.min(dz.n, 40); slij(1000); }, 36e5);
     if (!timer) timer = setInterval(() => { if (H.state.tab !== 'mapa' || document.hidden || ruch.p.size || zamow) return; try { if (performance.now() - ostatni > Math.max(H.oszczednie ? 14000 : 3500, koszt1 * 12, klatka * 12)) rysuj(false); else tyknij(); } catch (e) { console.error(e); } }, 4000);
   }

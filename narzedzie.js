@@ -5,28 +5,34 @@
   const moja = +((/[?&]v=(\d+)/.exec((document.querySelector('script[src*="narzedzie.js"]') || {}).src || '') || [])[1] || 0);
   // mały pasek z informacją na dole narzędzia
   let pasek = null, pasekT = 0;
-  function info(t, sek, przycisk) {
+  function info(t, sek, przycisk, wazne) {
     if (pasek) pasek.remove(); pasek = null; clearTimeout(pasekT); if (!t) return;
     pasek = document.createElement('div'); pasek.setAttribute('role', 'status'); pasek.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;max-width:calc(100vw - 24px);display:flex;gap:12px;align-items:center;background:#0f2a30;color:#eef6f5;font:600 14px/1.35 system-ui,sans-serif;padding:10px 16px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.35)';
+    if (wazne) pasek.style.cssText += ';background:#ffd23f;color:#1c1600;font-size:18px;padding:14px 22px';
     const s = document.createElement('span'); s.textContent = t; pasek.appendChild(s);
     if (przycisk) { const b = document.createElement('button'); b.textContent = przycisk[0]; b.style.cssText = 'font:600 14px system-ui,sans-serif;height:34px;padding:0 14px;border:0;border-radius:7px;background:#ffd23f;color:#1c1600;cursor:pointer'; b.onclick = przycisk[1]; pasek.appendChild(b); }
     document.body.appendChild(pasek); if (sek) pasekT = setTimeout(() => info(''), sek * 1000);
   }
   // Plan dla mapy (telewizora): liczony tutaj, w tle, po każdym nowym GREX-ie, Dodatku i raz na dobę.
-  let ramka = null, planCzas = 0, planKl = '', planOd = 0, planZle = 0, planPokaz = false;
+  let ramka = null, planCzas = 0, planKl = '', planOd = 0, planZle = 0, planPokaz = false, wgrane = 0;
+  const CZEKAJ = 'Nie wyłączaj strony przez 2 minuty. Przygotowuję mapę dla telewizora.';
+  // wybrany plik GREX albo Dodatek: komunikat od razu, zanim narzędzie skończy czytać
+  function wgrywanie(e) { const f = e.type === 'drop' ? e.dataTransfer && e.dataTransfer.files : /^f-(dane|dod)$/.test(e.target.id || '') ? e.target.files : null; if (!f || ![...f].some(x => /\.xlsx$/i.test(x.name))) return; wgrane = Date.now(); planPokaz = true; info(CZEKAJ, 0, null, true); }
   function planStan() {
     const g = V.znana('pliki/grex'); if (!g) return null;
     const z = ['grex', 'dodatek', 'pamiec'].map(n => (V.znana('pliki/' + n) || {}).ver || '-').join('|'), p = V.znana('pliki/plan'), m = p && p.dane.meta, d = Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date())) / 864e5;
     return { kl: z + '|' + d, nowe: !m || m.zrodla.join('|') !== z, dzien: !!m && m.od !== d };
   }
   function planMapy() {
+    // wgranie się nie udało (błąd pliku): komunikat znika
+    if (planPokaz && !ramka && wgrane && Date.now() - wgrane > 4000) { const w = (i) => { const x = document.getElementById(i); return !!x && !x.classList.contains('hidden'); }, s = planStan(); if (!w('loading') && s && !s.nowe && (w('error') || Date.now() - wgrane > 6e4)) { planPokaz = false; info(''); } }
     if (ramka) { if (Date.now() - planCzas > 24e4) planKoniec('blad: za długo'); return; }
     const s = planStan(); if (!s || (!s.nowe && !s.dzien)) return;
-    if (s.kl !== planKl) { planKl = s.kl; planOd = Date.now(); planZle = 0; if (s.nowe) { planPokaz = true; info('Przygotowuję mapę dla telewizora – nie zamykaj jeszcze tej karty.'); } return; }
+    if (s.kl !== planKl) { planKl = s.kl; planOd = Date.now(); planZle = 0; if (s.nowe) { planPokaz = true; info(CZEKAJ, 0, null, true); } return; }
     if (Date.now() - planOd < 8000 || Date.now() - planCzas < Math.min(6e5, 3e4 * (planZle + 1))) return;
     planCzas = Date.now(); ramka = document.createElement('iframe'); ramka.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden'; ramka.setAttribute('aria-hidden', 'true'); ramka.tabIndex = -1; ramka.src = 'plan.html?v=' + Date.now().toString(36); document.body.appendChild(ramka);
   }
-  function planKoniec(w) { if (ramka) ramka.remove(); ramka = null; const ok = w === 'ok' || w === 'jest'; if (!ok) planZle++; if (planPokaz) { info(ok ? 'Mapa dla telewizora gotowa. Możesz zamknąć kartę.' : planZle > 2 ? 'Nie udało się przygotować mapy dla telewizora. Próbuję dalej, telewizor pokazuje poprzednią.' : 'Przygotowuję mapę dla telewizora – nie zamykaj jeszcze tej karty.', ok ? 8 : 0); if (ok) planPokaz = false; } V.sprawdz(); }
+  function planKoniec(w) { if (ramka) ramka.remove(); ramka = null; const ok = w === 'ok' || w === 'jest'; if (!ok) planZle++; if (planPokaz) { info(ok ? 'Gotowe. Możesz zamknąć stronę.' : planZle > 2 ? 'Nie udało się przygotować mapy dla telewizora. Próbuję dalej, telewizor pokazuje poprzednią.' : CZEKAJ, ok ? 10 : 0, null, !ok && planZle <= 2); if (ok) planPokaz = false; } V.sprawdz(); }
   function planGotowy(e) { if (e.origin === location.origin && e.data && e.data.venPlan && ramka && e.source === ramka.contentWindow) planKoniec(e.data.venPlan); }
   // nowa wersja narzędzia: odświeża się sama, gdy nikt z niej nie korzysta; inaczej pokazuje przycisk
   let ruch = Date.now(), nowaJest = false;
@@ -50,6 +56,7 @@
     setInterval(nowaWersja, 3e5); document.addEventListener('visibilitychange', nowaWersja);
     if (k.wgrywa) {
       setTimeout(V.historiaNadrob, 8000); setInterval(V.historiaNadrob, 9e5); setInterval(planMapy, 5000);
+      for (const t of ['change', 'drop']) document.addEventListener(t, wgrywanie, true);
       window.addEventListener('beforeunload', (e) => { if (planPokaz && !nowaJest) { e.preventDefault(); e.returnValue = ''; } });
     }
   }
