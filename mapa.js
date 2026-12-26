@@ -76,7 +76,7 @@
   // ---------- szkielet ----------
   const PRZ = (l) => l.map(b => '<button type="button" data-m="' + b[0] + '"' + (b[0] === 'grex' ? ' class="wg"' : '') + ' title="' + b[2] + '" aria-label="' + b[2] + '">' + b[1] + '</button>').join('');
   function szkielet() {
-    box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g><g class="ov"></g></svg>' +
+    box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g></svg><svg class="mp-svg gora" aria-hidden="true"><g class="ov"></g></svg>' +
       '<div class="mp-card hidden"></div></div>' +
       '<aside class="mp-side"><div class="mp-clock"><b></b><span></span></div><div class="mp-count"></div><section class="mp-ogl" aria-label="Ogłoszenia" aria-live="polite"></section>' +
       '<div class="mp-menu"><div class="rz">' + PRZ([['f-q', 'Q', 'Tylko Quattro'], ['f-l', 'L', 'Tylko Ledatel'], ['f-ql', 'Q+L', 'Quattro i Ledatel'], ['in', '+', 'Przybliż'], ['out', '−', 'Oddal'], ['fit', 'Polska', 'Cała Polska'], ['sm', 'A−', 'Mniejsze napisy'], ['lg', 'A+', 'Większe napisy']]) +
@@ -88,12 +88,39 @@
     S('path', { d: d.slice(0, -1) + 'Z', class: 'kraj' }, g);
     let a = '', b = ''; M.ed.forEach((e, i) => { const s = 'M' + M.pts[i].map(p => p[0] + ' ' + p[1]).join('L'); if (e[3] >= 95) a += s; else b += s; });
     S('path', { d: b, class: 'lin bo' }, g); S('path', { d: a, class: 'lin gl' }, g); S('path', { d: '', class: 'tr0' }, g); S('path', { d: '', class: 'tr' }, g);
-    el.querySelector('.mp-side').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) klik(b.dataset.m); });
+    przyciski();
     gesty($('.mp-map'));
     $('.ov').addEventListener('click', e => { const t = e.target.closest('[data-id]'); if (t && !ruch.moved) wybierz(t.dataset.id); });
     $('.mp-card').addEventListener('click', e => { if (e.target.closest('[data-x]')) { sel = null; rysuj(true); return; }  });
     sizeKey = ''; zegKl = ''; oglMin = '';
   }
+  // Przyciski: pilot telewizora potrafi zgubić zwykłe „kliknięcie”, więc na dużym ekranie działa już samo naciśnięcie,
+  // także tuż obok przycisku (kursor pilota jest mało dokładny). Jedno naciśnięcie = jedno działanie.
+  const dz = { n: 0, zd: [], dl: 0 };
+  function przyciski() {
+    const bok = el.querySelector('.mp-side'); let byl = 0, wsk = 0;
+    const traf = (e) => {
+      const b = e.target && e.target.closest && e.target.closest('[data-m]'); if (b) return b; const t = e.changedTouches ? e.changedTouches[0] : e; if (!t || t.clientX === undefined) return null;
+      let naj = null, nd = 18; for (const q of bok.querySelectorAll('[data-m]')) { const c = q.getBoundingClientRect(); if (!c.width) continue; const d = Math.hypot(Math.max(c.left - t.clientX, 0, t.clientX - c.right), Math.max(c.top - t.clientY, 0, t.clientY - c.bottom)); if (d < nd) { nd = d; naj = q; } } return naj;
+    };
+    const f = (e) => {
+      const teraz = performance.now(), w = e.type, b = traf(e); if (dz.zd.length < 40) dz.zd.push([w, Math.round(e.clientX || 0), Math.round(e.clientY || 0), b ? b.dataset.m : (e.target && e.target.className && String(e.target.className.baseVal || e.target.className).slice(0, 20)), e.pointerType || '', Math.round(teraz - e.timeStamp)]); slij();
+      if (!b || b.disabled) return; const maly = window.innerWidth <= 760, pelny1 = b.dataset.m === 'tv';
+      if (w === 'click') { if (teraz - byl > 900) { byl = teraz; klik(b.dataset.m); } return; }
+      if (maly) return; if (w === 'pointerdown') { wsk = teraz; if (pelny1 || e.button > 0) return; byl = teraz; klik(b.dataset.m); return; }
+      if (pelny1 ? w === 'pointerup' && teraz - byl > 900 : teraz - wsk > 900 && teraz - byl > 900) { byl = teraz; klik(b.dataset.m); }
+    };
+    for (const t of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click']) bok.addEventListener(t, f, { passive: true });
+    // strzałki pilota: przechodzenie między przyciskami, OK naciska
+    if (!przyciski.kl) { przyciski.kl = true; for (const t of ['pointerdown', 'click', 'pointercancel']) window.addEventListener(t, (e) => { if (e.target && e.target.closest && e.target.closest('.mp-side')) return; if (dz.zd.length < 40) dz.zd.push(['poza ' + t, Math.round(e.clientX), Math.round(e.clientY), e.target && e.target.nodeName || '']); slij(); }, true); document.addEventListener('keydown', (e) => {
+      if (/^(Arrow|Enter)/.test(e.key)) { if (dz.zd.length < 40) dz.zd.push([e.type, e.key]); slij(); } const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!k || !el || e.target.closest && e.target.closest('input')) return;
+      const B = [...el.querySelectorAll('.mp-menu [data-m]')].filter(x => x.offsetWidth && !x.disabled), a = document.activeElement, i = B.indexOf(a); if (i < 0) { B[0].focus(); e.preventDefault(); return; }
+      const c = a.getBoundingClientRect(), x = c.left + c.width / 2, y = c.top + c.height / 2; let naj = null, nd = 1e9; for (const q of B) { if (q === a) continue; const z = q.getBoundingClientRect(), dx = z.left + z.width / 2 - x, dy = z.top + z.height / 2 - y, w = dx * k[0] + dy * k[1]; if (w < 6 || (k[0] && Math.abs(dy) > 8)) continue; const d = w + 2 * Math.abs(k[0] ? dy : dx); if (d < nd) { nd = d; naj = q; } } if (naj) { naj.focus(); e.preventDefault(); }
+    }); }
+  }
+  // techniczny dziennik ekranu (wersja, rozmiar, kliknięcia, czas liczenia) – żeby dało się znaleźć usterkę na odległość
+  let slijT = 0; function slij(od) { if (!H || !H.dziennik || slijT || dz.n > 60) return; slijT = setTimeout(() => { slijT = 0; dz.n++; H.dziennik({ zd: dz.zd.splice(0), okno: [window.innerWidth, window.innerHeight, window.devicePixelRatio], rys: Math.round(koszt1), klatka: Math.round(klatka), dl: Math.round(dz.dl), f: jakie(), glos: window.VenGlos && window.VenGlos.stan(), pelny: !!fsEl() }); dz.dl = 0; }, od || 2500); }
+  try { new PerformanceObserver(l => { for (const x of l.getEntries()) dz.dl = Math.max(dz.dl, x.duration); }).observe({ entryTypes: ['longtask'] }); } catch (e) { /* bez pomiaru */ }
   function klik(m) {
     const b = $('[data-m="' + m + '"]'); b.classList.add('wc'); setTimeout(() => b.classList.remove('wc'), 220);
     if (m === 'in') zoom(1.1, undefined, undefined, false, true); else if (m === 'out') zoom(1 / 1.1, undefined, undefined, false, true); else if (m === 'fit') { view = { k: 1, x: 0, y: 0 }; potem(); }
@@ -234,8 +261,8 @@
   function widokZapisz(W, Hh) { const t = view.k === 1 ? '' : [view.k, (W / 2 - view.x) / view.k / W, (Hh / 2 - view.y) / view.k / Hh].map(v => v.toFixed(4)).join(); if (t !== widokTxt) { widokTxt = t; H.ls('widok', t); } }
   function widokWczytaj(W, Hh) { widokTxt = H.ls('widok') || ''; const p = widokTxt.split(',').map(Number); if (p.length === 3 && p.every(isFinite) && p[0] > 1 && p[0] <= 12) view = { k: p[0], x: W / 2 - p[1] * p[0] * W, y: Hh / 2 - p[2] * p[0] * Hh }; }
   let widokTxt = null;
-  let koszt1 = 0, ostatni = 0;
-  function rysuj(full) { const t = performance.now(), l = layoutAt; rysuj1(full); ostatni = performance.now(); if (layoutAt !== l) koszt1 = koszt1 ? koszt1 * .6 + (ostatni - t) * .4 : ostatni - t; }
+  let koszt1 = 0, ostatni = 0, klatka = 0;
+  function rysuj(full) { const t = performance.now(), l = layoutAt; rysuj1(full); ostatni = performance.now(); requestAnimationFrame(() => setTimeout(() => { klatka = klatka * .6 + (performance.now() - t) * .4; }, 0)); if (layoutAt !== l) koszt1 = koszt1 ? koszt1 * .6 + (ostatni - t) * .4 : ostatni - t; }
   // najpierw przeglądarka pokazuje wciśnięty przycisk, potem liczy mapę; kilka szybkich kliknięć = jedno liczenie
   let zamow = 0; function potem() { if (zamow) return; zamow = 1; requestAnimationFrame(() => setTimeout(() => { zamow = 0; rysuj(true); }, 0)); }
   function rysuj1(full) {
@@ -244,7 +271,7 @@
     if (widokTxt === null) widokWczytaj(W, Hh); else if (full && !ruch.p.size) widokZapisz(W, Hh);
     const sk = W + 'x' + Hh; if (sk !== sizeKey) { sizeKey = sk; full = true; prevPos.clear(); }
     const now = nowAbs();
-    if (full || !last || performance.now() - layoutAt > Math.max(20000, koszt1 * 60)) { full = true; }
+    if (full || !last || performance.now() - layoutAt > Math.max(20000, koszt1 * 60, klatka * 60)) { full = true; }
     const st = full || !last || Math.abs(now - last.now) > .05 ? stan(now) : last; st.now = now; last = st;
     const dol = 0, pad = W > 700 ? 26 : 10, bb = [150, 200, 4055, 3835], k0 = Math.min((W - 2 * pad) / (bb[2] - bb[0]), (Hh - dol - 2 * pad) / (bb[3] - bb[1])), k = k0 * view.k;
     const ox = (W - (bb[2] - bb[0]) * k0) / 2, oy = (Hh - dol - (bb[3] - bb[1]) * k0) / 2;
@@ -348,10 +375,11 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   // zegar i data na całą szerokość panelu
   let zegKl = '', czcionki = 0;
   function zegar(g, d) {
+    for (const x of $('.mp-clock').children) if (x.scrollWidth > x.clientWidth + 1) x.style.fontSize = Math.floor(parseFloat(x.style.fontSize || getComputedStyle(x).fontSize) * x.clientWidth / x.scrollWidth * .98) + 'px';
     const kz = g + d + $('.mp-clock').clientWidth + 'x' + window.innerHeight + '|' + czcionki; if (kz === zegKl) return; zegKl = kz;
     const c = $('.mp-clock'), W = c.clientWidth, Hs = Math.min(window.innerHeight, 3000), cs = getComputedStyle(c.firstChild).fontFamily, sz = (t, w) => { cv.font = w + ' 100px ' + cs; return cv.measureText(t).width / 100; };
-    const a = c.firstChild, b = c.lastChild, fa = Math.floor(Math.min(W / sz('00:00', 700) * .99, Hs * .2)), fb = Math.floor(Math.min(W / sz(d, 600) * .99, Hs * .05));
-    if (a.textContent !== g) a.textContent = g; if (b.textContent !== d) b.textContent = d; a.style.fontSize = fa + 'px'; b.style.fontSize = fb + 'px';
+    const a = c.firstChild, b = c.lastChild, fa = Math.floor(Math.min(W / sz('00:00', 700) * .95, Hs * .2)), fb = Math.floor(Math.min(W / sz(d, 600) * .99, Hs * .05));
+    if (a.textContent !== g) a.textContent = g; if (b.textContent !== d) b.textContent = d; a.style.fontSize = fa + 'px'; b.style.fontSize = fb + 'px'; for (const x of c.children) if (x.scrollWidth > x.clientWidth) x.style.fontSize = Math.floor(parseFloat(x.style.fontSize) * x.clientWidth / x.scrollWidth * .98) + 'px';
   }
   function trasa() {
     const o = items.find(q => q.id === sel && q.t === 'j'), a = $('.tr0'), b = $('.tr');
@@ -393,11 +421,12 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     if (!M) { if (!el) box.innerHTML = '<p class="empty">Wczytuję mapę linii…</p>'; if (!await wczytaj()) { box.innerHTML = '<p class="empty">' + err + '</p>'; return; } }
     if (H.state.tab !== 'mapa') return;
     if (!el || !box.contains(el)) { szkielet(); el.classList.toggle('wgr', !!H.wgrywa); ruszaj(); firmy(); if (window.VenMuzyka) { window.VenMuzyka.zmiana = muzyka; window.VenMuzyka.start(); muzyka(); } if (window.VenGlos) { window.VenGlos.zmiana = glos; glos(); window.VenGlos.start(); } }
-    rysuj(true);
-    if (!timer) timer = setInterval(() => { if (H.state.tab === 'mapa' && !document.hidden && !ruch.p.size && !zamow && performance.now() - ostatni > Math.max(3000, koszt1 * 12)) { try { rysuj(false); } catch (e) { console.error(e); } } }, 4000);
+    rysuj(true); slij(15000);
+    if (!timer) timer = setInterval(() => { if (H.state.tab === 'mapa' && !document.hidden && !ruch.p.size && !zamow && performance.now() - ostatni > Math.max(3000, koszt1 * 12, klatka * 12)) { try { rysuj(false); } catch (e) { console.error(e); } } }, 4000);
   }
   let rt = null; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (H && H.state.tab === 'mapa') rysuj(true); }, 120); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && H && H.state.tab === 'mapa' && el) rysuj(true); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { mt.clear(); czcionki++; if (H && el && H.state.tab === 'mapa') rysuj(true); });
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { mt.clear(); czcionki++; if (H && el && H.state.tab === 'mapa') rysuj(true); });
   window.VenMapaWidok = { _ramki: () => { const m = $('.mp-map'), t = $('.geo').getAttribute('transform').match(/-?\d[\d.]*(?:e-?\d+)?/g).map(Number), f = tory(m.clientWidth, m.clientHeight, t[0], t[1], t[2]); return items.filter(q => q.ram).map(q => ({ c: q.o.c, w: Math.round(q.w), h: Math.round(q.h), n: q.nums.length, t: f({ x: q.lx, y: q.ly, w: q.w, h: q.h }).map(Math.round) })); }, render, _stan: () => last, _items: () => items, _naz: nazwaP, _stacja: stacja, _rys: () => rysuj(true), _ogl: () => ogl, _zd: (a, b) => zdarzenia(last.D, a, b), _M: () => M };
 })();

@@ -5,7 +5,7 @@
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('mapa-' + k); localStorage.setItem('mapa-' + k, v); } catch (e) { /* bez pamięci */ } return null; };
   const esc = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let E = null, W = {}, wbud = null, P = {}, zegar = 0, dzien = null, cykl = null, busy = false, licz = 0;
-  const host = { state: { DB: null, tab: 'mapa' }, E: null, esc, ls, siec: null, wgrywa: false, teraz, wgraj: () => { location.href = './'; }, wyloguj: V.wyloguj, openVen() {} };
+  const host = { state: { DB: null, tab: 'mapa' }, E: null, esc, ls, siec: null, wgrywa: false, teraz, wgraj: () => { location.href = './'; }, wyloguj: V.wyloguj, openVen() {}, dziennik: (d) => { V.sb.from('diagnostyka').insert({ dane: Object.assign({ v: moja }, d) }).then(() => {}, () => {}); } };
 
   // czas zawsze polski i z serwera (telewizory miewają zły zegar i strefę)
   const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' });
@@ -51,6 +51,6 @@
   if (window.__testSb) window.__host = host;
   V.start(async (k) => {
     host.wgrywa = k.ekran !== 'mapa'; await ustawZegar(); if (!E) await silnik(); await pliki(); if (!P.grex) throw new Error('Nie ma jeszcze wgranego GREX-a.');
-    przelicz(); await pokaz(); if (!cykl) { cykl = setInterval(tik, 15000); setInterval(nowaStrona, 3e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) tik(); }); }
+    przelicz(); await pokaz(); if (k.wgrywa) setTimeout(V.historiaNadrob, 6000); if (!cykl) { if (k.wgrywa) setInterval(V.historiaNadrob, 9e5); cykl = setInterval(tik, 15000); setInterval(nowaStrona, 3e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) tik(); }); }
   });
 })();
