@@ -92,12 +92,13 @@
     gesty($('.mp-map'));
     $('.ov').addEventListener('click', e => { const t = e.target.closest('[data-id]'); if (t && !ruch.moved) wybierz(t.dataset.id); });
     $('.mp-card').addEventListener('click', e => { if (e.target.closest('[data-x]')) { sel = null; rysuj(true); return; }  });
-    sizeKey = '';
+    sizeKey = ''; zegKl = ''; oglMin = '';
   }
   function klik(m) {
-    if (m === 'in') zoom(1.1); else if (m === 'out') zoom(1 / 1.1); else if (m === 'fit') { view = { k: 1, x: 0, y: 0 }; rysuj(true); }
-    else if (m === 'sm' || m === 'lg') { scale = Math.min(2, Math.max(.6, scale * (m === 'lg' ? 1.04 : 1 / 1.04))); H.ls('mapa-napisy', String(scale)); rysuj(true); }
-    else if (m.slice(0, 2) === 'f-') { firma = m.slice(2); H.ls('firma', firma); sel = null; last = null; firmy(); rysuj(true); } else if (m === 'tv') pelny(); else if (m === 'mowa') window.VenGlos.przelacz(ogl.length ? ogl[ogl.length - 1].mow : 'Komunikaty głosowe włączone.'); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m === 'nast') window.VenMuzyka.nastepny(); else if (m === 'nie') window.VenMuzyka.nieGraj(); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') H.wyloguj();
+    const b = $('[data-m="' + m + '"]'); b.classList.add('wc'); setTimeout(() => b.classList.remove('wc'), 220);
+    if (m === 'in') zoom(1.1, undefined, undefined, false, true); else if (m === 'out') zoom(1 / 1.1, undefined, undefined, false, true); else if (m === 'fit') { view = { k: 1, x: 0, y: 0 }; potem(); }
+    else if (m === 'sm' || m === 'lg') { scale = Math.min(2, Math.max(.6, scale * (m === 'lg' ? 1.04 : 1 / 1.04))); H.ls('mapa-napisy', String(scale)); potem(); }
+    else if (m.slice(0, 2) === 'f-') { firma = m.slice(2); H.ls('firma', firma); sel = null; last = null; firmy(); potem(); } else if (m === 'tv') pelny(); else if (m === 'mowa') window.VenGlos.przelacz(ogl[ogl.length - 1]); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m === 'nast') window.VenMuzyka.nastepny(); else if (m === 'nie') window.VenMuzyka.nieGraj(); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') H.wyloguj();
   }
   function firmy() { for (const f in FIRMY) $('[data-m="f-' + f + '"]').setAttribute('aria-pressed', String(f === jakie())); }
   function muzyka() {
@@ -132,11 +133,11 @@
     for (const t of ['pointerup', 'pointercancel', 'pointerleave']) m.addEventListener(t, e => { if (ruch.p.delete(e.pointerId) && ruch.moved && !ruch.p.size) rysuj(true); });
   }
   let raf = 0; function lekko() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; rysuj(false); }); }
-  function zoom(f, cx, cy, soft) {
+  function zoom(f, cx, cy, soft, pozniej) {
     const m = $('.mp-map'), W = m.clientWidth, Hh = m.clientHeight; if (cx === undefined) { cx = W / 2; cy = Hh / 2; }
     const k = Math.min(12, Math.max(1, view.k * f)), q = k / view.k; view = { k, x: cx - (cx - view.x) * q, y: cy - (cy - view.y) * q };
     if (k < 1.02) view = { k: 1, x: 0, y: 0 };
-    if (soft) lekko(); else rysuj(true);
+    if (soft) lekko(); else if (pozniej) potem(); else rysuj(true);
   }
 
   // ---------- rysowanie ----------
@@ -159,7 +160,9 @@
   }
   // gdzie na ekranie biegną linie kolejowe: suma od lewego górnego rogu, żeby szybko policzyć tory pod prostokątem
   const mk = document.createElement('canvas'), mx = mk.getContext('2d', { willReadFrequently: true });
-  function tory(W, Hh, ox, oy, k) {
+  let toryKl = '', toryFn = null;
+  function tory(W, Hh, ox, oy, k) { const kl = [W, Hh, ox.toFixed(1), oy.toFixed(1), k.toFixed(5)].join(); if (kl !== toryKl) { toryFn = toryLicz(W, Hh, ox, oy, k); toryKl = kl; } return toryFn; }
+  function toryLicz(W, Hh, ox, oy, k) {
     const Z = 3, w = Math.ceil(W / Z) + 1, h = Math.ceil(Hh / Z) + 1; mk.width = w; mk.height = h; const sum = [];
     for (const gl of [true, false]) {
       mx.setTransform(1, 0, 0, 1, 0, 0); mx.clearRect(0, 0, w, h); mx.setTransform(k / Z, 0, 0, k / Z, ox / Z, oy / Z); mx.lineWidth = 1.2 * Z / k; mx.strokeStyle = '#000'; mx.beginPath();
@@ -176,16 +179,17 @@
   function rozloz(L, W, Hh, fs, miasta, OB, tor) {
     const KATY = []; for (let i = 0; i < 24; i++) KATY.push(i * Math.PI / 12);
     const R = [fs * 1.35, fs * 2, fs * 3, fs * 4.6, fs * 6.6, fs * 9, fs * 12, fs * 16, fs * 21];
-    const RR = [1.05, 1.3, 1.6, 2, 2.5, 3.1, 3.8, 4.7, 5.8, 7.2, 9, 11].map(x => x * fs), KR = []; for (let i = 0; i < 40; i++) KR.push(i * Math.PI / 20);
+    const RR = [1.05, 1.3, 1.6, 2, 2.5, 3.1, 3.8, 4.7, 5.8, 7.2, 9, 11].map(x => x * fs), KR = []; for (let i = 0; i < 24; i++) KR.push(i * Math.PI / 12);
     const kand = L.map(o => {
+      const zx = (o.ram ? 11 : 21) * fs + o.w + 40, zy = (o.ram ? 11 : 21) * fs + o.h + 40, OBb = OB.filter(q => Math.abs(q.sx - o.sx) < zx && Math.abs(q.sy - o.sy) < zy), mb = miasta.filter(m => m.x < o.sx + zx && m.x + m.w > o.sx - zx && Math.abs(m.y - o.sy) < zy);
       const c = []; for (const r of o.ram ? RR : R) for (const a of o.ram ? KR : KATY) {
         const ux = Math.cos(a), uy = Math.sin(a), cx = o.sx + ux * (r + o.w / 2 * Math.abs(ux)), cy = o.sy + uy * (r + o.h / 2 * Math.abs(uy)) + (Math.abs(ux) > .9 ? 0 : 0);
         const b = { x: cx - o.w / 2, y: cy - o.h / 2, w: o.w, h: o.h, r };
         if (b.x < 4 || b.y < 4 || b.x + b.w > W - 4 || b.y + b.h > Hh - 4 - (0)) continue;
         b.ex = Math.min(b.x + b.w, Math.max(b.x, o.sx)); b.ey = Math.min(b.y + b.h, Math.max(b.y, o.sy));
         let s = r * .55 + (ux < -.3 ? 1.5 : 0);
-        for (const q of OB) { const z = q === o ? q.mr * .9 : q.mr + 3; if (q.sx > b.x - z && q.sx < b.x + b.w + z && q.sy > b.y - z && q.sy < b.y + b.h + z) s += o.ram ? 160 : 55; }
-        for (const m of miasta) { const n = nak(b, m, 1); if (n) s += (o.ram ? 45 : 6) + n * .05; }
+        for (const q of OBb) { const z = q === o ? q.mr * .9 : q.mr + 3; if (q.sx > b.x - z && q.sx < b.x + b.w + z && q.sy > b.y - z && q.sy < b.y + b.h + z) s += o.ram ? 160 : 55; }
+        for (const m of mb) { const n = nak(b, m, 1); if (n) s += (o.ram ? 45 : 6) + n * .05; }
         if (o.ram) { const t = tor(b); s += (t[0] * 9 + t[1] * 5) / Math.sqrt(fs) * 1.6 + (t[0] + t[1] > 1 ? 14 : 0); }
         const p = prevPos.get(o.id); if (p) { const dx = b.x - o.sx - p[0], dy = b.y - o.sy - p[1]; if (dx * dx + dy * dy < 9) s -= fs * 1.6; }
         b.s = s; c.push(b);
@@ -230,19 +234,23 @@
   function widokZapisz(W, Hh) { const t = view.k === 1 ? '' : [view.k, (W / 2 - view.x) / view.k / W, (Hh / 2 - view.y) / view.k / Hh].map(v => v.toFixed(4)).join(); if (t !== widokTxt) { widokTxt = t; H.ls('widok', t); } }
   function widokWczytaj(W, Hh) { widokTxt = H.ls('widok') || ''; const p = widokTxt.split(',').map(Number); if (p.length === 3 && p.every(isFinite) && p[0] > 1 && p[0] <= 12) view = { k: p[0], x: W / 2 - p[1] * p[0] * W, y: Hh / 2 - p[2] * p[0] * Hh }; }
   let widokTxt = null;
-  function rysuj(full) {
+  let koszt1 = 0, ostatni = 0;
+  function rysuj(full) { const t = performance.now(), l = layoutAt; rysuj1(full); ostatni = performance.now(); if (layoutAt !== l) koszt1 = koszt1 ? koszt1 * .6 + (ostatni - t) * .4 : ostatni - t; }
+  // najpierw przeglądarka pokazuje wciśnięty przycisk, potem liczy mapę; kilka szybkich kliknięć = jedno liczenie
+  let zamow = 0; function potem() { if (zamow) return; zamow = 1; requestAnimationFrame(() => setTimeout(() => { zamow = 0; rysuj(true); }, 0)); }
+  function rysuj1(full) {
     if (!el || !M || !H.state.DB) return;
     const m = $('.mp-map'), W = m.clientWidth, Hh = m.clientHeight; if (W < 50 || Hh < 50) return;
     if (widokTxt === null) widokWczytaj(W, Hh); else if (full && !ruch.p.size) widokZapisz(W, Hh);
     const sk = W + 'x' + Hh; if (sk !== sizeKey) { sizeKey = sk; full = true; prevPos.clear(); }
     const now = nowAbs();
-    if (full || !last || performance.now() - layoutAt > 20000) { full = true; }
+    if (full || !last || performance.now() - layoutAt > Math.max(20000, koszt1 * 60)) { full = true; }
     const st = full || !last || Math.abs(now - last.now) > .05 ? stan(now) : last; st.now = now; last = st;
     const dol = 0, pad = W > 700 ? 26 : 10, bb = [150, 200, 4055, 3835], k0 = Math.min((W - 2 * pad) / (bb[2] - bb[0]), (Hh - dol - 2 * pad) / (bb[3] - bb[1])), k = k0 * view.k;
     const ox = (W - (bb[2] - bb[0]) * k0) / 2, oy = (Hh - dol - (bb[3] - bb[1]) * k0) / 2;
     const X = (x) => (ox + (x - bb[0]) * k0) * view.k + view.x, Y = (y) => (oy + (y - bb[1]) * k0) * view.k + view.y;
     $('.geo').setAttribute('transform', 'translate(' + X(0) + ' ' + Y(0) + ') scale(' + k + ')');
-    const fs = Math.max(9.5, Math.min(W * .62, Hh) / 80) * scale;
+    const fs = Math.max(W > 600 && window.devicePixelRatio > 1.3 ? 7 : 9.5, Math.min(W * .62, Hh) / 80) * scale;
     const ov = $('.ov'), malo = W < 620 && view.k < 2.4;   // telefon: na całej Polsce same numery, pełne napisy po przybliżeniu
     // miasta
     const wid = (x, y, z) => x > -z && y > -z && x < W + z && y < Hh + z;
@@ -258,13 +266,21 @@
       // mała ramka z numerami automatów, które tu stoją (na telefonie dopiero po przybliżeniu)
       if (!malo) { ramka(q, o.l.map(z => String(z.v)), fs); L.push(q); }
     }
+    // pociąg ruszający albo wjeżdżający nie chowa się pod kwadratem miasta: strzałka stoi tuż obok, po stronie, w którą jedzie
+    const wol = [];
+    for (const o of L) {
+      if (o.t !== 'j') continue; const q = ST.find(z => Math.hypot(z.sx - o.sx, z.sy - o.sy) < z.mr * 1.25 + o.mr); if (!q) { wol.push(o); continue; }
+      const dx = o.sx - q.sx, dy = o.sy - q.sy, a0 = Math.hypot(dx, dy) > 2 ? Math.atan2(dy, dx) : o.dir === null ? -Math.PI / 2 : o.dir, R = q.mr * 1.3 + o.mr;
+      let bx = 0, by = 0; for (const k of [0, 1, -1, 2, -2, 3, -3, 4]) { const a = a0 + k * Math.PI / 4.5; bx = q.sx + Math.cos(a) * R; by = q.sy + Math.sin(a) * R; if (!wol.some(z => Math.hypot(z.sx - bx, z.sy - by) < o.mr * 1.7)) break; }
+      o.sx = bx; o.sy = by; wol.push(o);
+    }
     if (full) {
       const poz = rozloz(L, W, Hh, fs, cit, [...new Set(L.concat(ST))], tory(W, Hh, X(0), Y(0), k)); prevPos.clear();
       L.forEach((o, i) => { o.lx = poz[i].x; o.ly = poz[i].y; prevPos.set(o.id, [poz[i].x - o.sx, poz[i].y - o.sy]); });
       layoutAt = performance.now();
     } else L.forEach(o => { const p = prevPos.get(o.id) || [fs, -o.h / 2]; o.lx = o.sx + p[0]; o.ly = o.sy + p[1]; });
     koloruj(L, fs);
-    items = [...new Set(L.concat(ST))];
+    items = [...new Set(ST.concat(L))];
     let s = '<g class="mi" font-size="' + cs.toFixed(1) + '">';
     const zajete = new Set(st.stoi.map(o => o.c));
     for (const c of cit) { const n = zajete.has(c.c) ? '' : '<circle cx="' + c.px.toFixed(1) + '" cy="' + c.py.toFixed(1) + '" r="' + (cs * .2).toFixed(1) + '"/>'; s += n; s += '<text x="' + c.x.toFixed(1) + '" y="' + (c.y + cs).toFixed(1) + '">' + esc(c.c) + '</text>'; }
@@ -292,8 +308,15 @@
     trasa(); bok(st, now, full); ogloszenia(st, now); karta(now);
   }
   // ---------- ogłoszenia: odjazdy i przyjazdy dokładnie wtedy, kiedy pokazuje je mapa ----------
-  let ogl = [], oglDo = null, oglKey = '', oglHtml = '';
-  const stacja = (r) => H.E.prettyStation(r).replace(/ Gł\.?$/, (m, i, t) => /^(Gdynia|Bydgoszcz|Zielona Góra|Piła|Bielsko-Biała|Warszawa)/.test(t) ? ' Główna' : /^(Opole|Kielce)/.test(t) ? ' Główne' : ' Główny');
+  let oglD = null, ogl = [], oglDo = null, oglKey = '', oglHtml = '';
+  // pełna nazwa stacji (skróty z Dodatku B i GREX-a rozwinięte)
+  const stacja = (r) => {
+    let t = H.E.prettyStation(r).replace(/^\([^)]*\)\s*/, '').replace(/\*+\)?/g, '').replace(/\bG[łl]\.\s*Tow\.?$/, 'Główna Towarowa').trim();
+    const zen = /^(Gdynia|Bydgoszcz|Zielona Góra|Pi[łl]a|Bielsko.Biała|Warszawa)/.test(t), ni = /^(Opole|Kielce)/.test(t);
+    for (const [a, b] of [[/ G[łl]\.?$/, zen ? ' Główna' : ni ? ' Główne' : ' Główny'], [/ Gł\. /, ' Główna '], [/ Wsch\.?$/, /^(Chełm|Zamość)/.test(t) ? ' Wschodni' : ' Wschodnia'], [/ Port Centr\.?$/, ' Port Centralny'], [/ Centr\.?$/, ' Centralna'], [/ Zach\.?$/, ' Zachodnia'], [/ Gda\.?$/, ' Gdańska'], [/ Groch\.?$/, ' Grochów'], [/ Posto?j?\.?$/, ' Postojowa'], [/ Pł\.?$/, ' Płaszów'], [/ Bak\.?$/, ' Bakończyce'], [/ Fabr\.?$/, ' Fabryczna'], [/ Grn\.?$/, ' Górna'], [/ Wlkp\.?$/, ' Wielkopolski'], [/ Tow\.?$/, ' Towarowe']]) t = t.replace(a, b);
+    return t.replace(/ Towarowa$/, ' Towarowa').replace('Bielsko Biała', 'Bielsko-Biała');
+  };
+  const nazwaP = (x) => naz(x).replace(/\b\d+\b/g, ' ').replace(/\s*\/.*$/, '').replace(/\s+/g, ' ').trim();
   const jedzieW = (a, t) => { let c = null; for (const x of a.tl) if (x.depAbs <= t && x.arrAbs > t) c = x; return c; };
   const spis = (l) => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' i ' + l[l.length - 1];
   function zdarzenia(D, od, dok) {
@@ -304,22 +327,28 @@
     }
     return [...m.values()].sort((a, b) => a.t - b.t || b.p - a.p).map(o => {
       const q = o.v.filter(v => H.E.firmOf(v) === 'Q'), f = o.v.filter(v => H.E.firmOf(v) !== 'Q'), wiele = o.v.length > 1, s = stacja(o.p ? o.x.to : o.x.from), c = stacja(o.x.to);
-      o.kto = venT(o.v); o.txt = o.p ? (wiele ? 'dojechały' : 'dojechał') + ' do stacji ' + s : (wiele ? 'ruszają' : 'rusza') + ' ze stacji ' + s + ' do stacji ' + c;
-      o.nap = o.p ? o.txt.replace(' do stacji ', ': ') : (wiele ? 'ruszają: ' : 'rusza: ') + s + ' → ' + c;
-      o.mow = [q.length ? 'Wen ' + spis(q) : '', f.length ? 'Ledatel ' + spis(f.map(v => String(v).replace(/^F/, 'ef '))) : ''].filter(Boolean).join(' oraz ') + ' ' + o.txt + '.'; return o;
+const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' + naz(o.x)).trim(), sl = window.VenGlos ? window.VenGlos.slug : String;
+      o.kto = venT(o.v); o.nap = (o.p ? (wiele ? 'dojechały' : 'dojechał') + ': ' + s : (wiele ? 'ruszają: ' : 'rusza: ') + s + ' → ' + c); o.poc = pc;
+      // komunikat głosowy: numer VEN, stacja i sama nazwa pociągu, bez jego numeru
+      o.mow = [q.length ? 'Wen ' + spis(q) : '', f.length ? 'Ledatel ' + spis(f.map(v => String(v).replace(/^F/, 'ef '))) : ''].filter(Boolean).join(' oraz ') + ' ' + (o.p ? (wiele ? 'dojechały' : 'dojechał') + ' do stacji ' + s : (wiele ? 'ruszają' : 'rusza') + ' ze stacji ' + s + ' do stacji ' + c) + '.' + (pn ? ' Pociąg ' + pn + '.' : '');
+      o.cz = q.map((v, i) => (i ? 'i' : 'w') + v).concat(f.map((v, i) => (i ? 'il' : q.length ? 'ol' : 'l') + String(v).slice(1)), o.p ? [(wiele ? 'a2-' : 'a1-') + sl(s)] : [(wiele ? 'd2-' : 'd1-') + sl(s), 'k-' + sl(c)], pn ? ['t-' + sl(pn)] : []); return o;
     });
   }
   // wiersze, które się nie mieszczą, są ukrywane w całości
   let oglW = 0; function oglUtnij() { const b = $('.mp-ogl'); oglW = b.clientHeight; const d = b.getBoundingClientRect().bottom - 4; [...b.children].forEach((p, i) => { p.style.visibility = ''; if (i && p.getBoundingClientRect().bottom > d) p.style.visibility = 'hidden'; }); }
+  let oglMin = '';
   function ogloszenia(st, now) {
+    const km = Math.floor(now * 4) + '|' + st.D.f + '|' + $('.mp-ogl').clientHeight; if (km === oglMin && oglD === st.D) return; oglMin = km; oglD = st.D;
     const f = st.D.f; if (oglDo === null || oglKey !== f || now < oglDo - 5) { oglKey = f; ogl = zdarzenia(st.D, now - 90, now).slice(-6); }
-    else if (now > oglDo) for (const o of zdarzenia(st.D, oglDo, now)) { if (ogl.some(q => q.k === o.k)) continue; ogl.push(o); if (now - o.t < 3 && window.VenGlos) window.VenGlos.powiedz(o.mow); }
+    else if (now > oglDo) for (const o of zdarzenia(st.D, oglDo, now)) { if (ogl.some(q => q.k === o.k)) continue; ogl.push(o); if (now - o.t < 3 && window.VenGlos) window.VenGlos.powiedz(o); }
     oglDo = now; ogl = ogl.slice(-6);
-    const h = ogl.length ? ogl.slice().reverse().map(o => '<p class="' + (o.p ? 'pr' : 'od') + '"><i>' + clk(o.t) + '</i> <b>' + esc(o.kto) + '</b> ' + esc(o.nap) + '</p>').join('') : '<p>Czekam na najbliższy odjazd albo przyjazd.</p>';
+    const h = ogl.length ? ogl.slice().reverse().map(o => '<p class="' + (o.p ? 'pr' : 'od') + '"><i>' + clk(o.t) + '</i> <b>' + esc(o.kto) + '</b> ' + esc(o.nap) + ' <em>' + esc(o.poc) + '</em></p>').join('') : '<p>Czekam na najbliższy odjazd albo przyjazd.</p>';
     if (h !== oglHtml || !$('.mp-ogl').firstChild) { oglHtml = h; $('.mp-ogl').innerHTML = h; oglUtnij(); } else if (oglW !== $('.mp-ogl').clientHeight) oglUtnij();
   }
   // zegar i data na całą szerokość panelu
+  let zegKl = '', czcionki = 0;
   function zegar(g, d) {
+    const kz = g + d + $('.mp-clock').clientWidth + 'x' + window.innerHeight + '|' + czcionki; if (kz === zegKl) return; zegKl = kz;
     const c = $('.mp-clock'), W = c.clientWidth, Hs = Math.min(window.innerHeight, 3000), cs = getComputedStyle(c.firstChild).fontFamily, sz = (t, w) => { cv.font = w + ' 100px ' + cs; return cv.measureText(t).width / 100; };
     const a = c.firstChild, b = c.lastChild, fa = Math.floor(Math.min(W / sz('00:00', 700) * .99, Hs * .2)), fb = Math.floor(Math.min(W / sz(d, 600) * .99, Hs * .05));
     if (a.textContent !== g) a.textContent = g; if (b.textContent !== d) b.textContent = d; a.style.fontSize = fa + 'px'; b.style.fontSize = fb + 'px';
@@ -363,12 +392,12 @@
     H = host; box = root; const z = Number(H.ls('mapa-napisy')); if (z) scale = z;
     if (!M) { if (!el) box.innerHTML = '<p class="empty">Wczytuję mapę linii…</p>'; if (!await wczytaj()) { box.innerHTML = '<p class="empty">' + err + '</p>'; return; } }
     if (H.state.tab !== 'mapa') return;
-    if (!el || !box.contains(el)) { szkielet(); el.classList.toggle('wgr', !!H.wgrywa); ruszaj(); firmy(); if (window.VenMuzyka) { window.VenMuzyka.zmiana = muzyka; window.VenMuzyka.start(); muzyka(); } if (window.VenGlos) { window.VenGlos.zmiana = glos; glos(); } }
+    if (!el || !box.contains(el)) { szkielet(); el.classList.toggle('wgr', !!H.wgrywa); ruszaj(); firmy(); if (window.VenMuzyka) { window.VenMuzyka.zmiana = muzyka; window.VenMuzyka.start(); muzyka(); } if (window.VenGlos) { window.VenGlos.zmiana = glos; glos(); window.VenGlos.start(); } }
     rysuj(true);
-    if (!timer) timer = setInterval(() => { if (H.state.tab === 'mapa' && !document.hidden && !ruch.p.size) { try { rysuj(false); } catch (e) { console.error(e); } } }, 4000);
+    if (!timer) timer = setInterval(() => { if (H.state.tab === 'mapa' && !document.hidden && !ruch.p.size && !zamow && performance.now() - ostatni > Math.max(3000, koszt1 * 12)) { try { rysuj(false); } catch (e) { console.error(e); } } }, 4000);
   }
   let rt = null; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (H && H.state.tab === 'mapa') rysuj(true); }, 120); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && H && H.state.tab === 'mapa' && el) rysuj(true); });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { mt.clear(); if (H && el && H.state.tab === 'mapa') rysuj(true); });
-  window.VenMapaWidok = { _ramki: () => { const m = $('.mp-map'), t = $('.geo').getAttribute('transform').match(/-?\d[\d.]*(?:e-?\d+)?/g).map(Number), f = tory(m.clientWidth, m.clientHeight, t[0], t[1], t[2]); return items.filter(q => q.ram).map(q => ({ c: q.o.c, w: Math.round(q.w), h: Math.round(q.h), n: q.nums.length, t: f({ x: q.lx, y: q.ly, w: q.w, h: q.h }).map(Math.round) })); }, render, _stan: () => last, _items: () => items, _ogl: () => ogl, _zd: (a, b) => zdarzenia(last.D, a, b), _M: () => M };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { mt.clear(); czcionki++; if (H && el && H.state.tab === 'mapa') rysuj(true); });
+  window.VenMapaWidok = { _ramki: () => { const m = $('.mp-map'), t = $('.geo').getAttribute('transform').match(/-?\d[\d.]*(?:e-?\d+)?/g).map(Number), f = tory(m.clientWidth, m.clientHeight, t[0], t[1], t[2]); return items.filter(q => q.ram).map(q => ({ c: q.o.c, w: Math.round(q.w), h: Math.round(q.h), n: q.nums.length, t: f({ x: q.lx, y: q.ly, w: q.w, h: q.h }).map(Math.round) })); }, render, _stan: () => last, _items: () => items, _naz: nazwaP, _stacja: stacja, _rys: () => rysuj(true), _ogl: () => ogl, _zd: (a, b) => zdarzenia(last.D, a, b), _M: () => M };
 })();

@@ -1,29 +1,44 @@
-// Ogłoszenia na mapie: komunikat głosowy polskim głosem przeglądarki; muzyka na ten czas jest trochę ciszej
+// Ogłoszenia na mapie: nagrany polski lektor (katalog lektor/, złożony z krótkich nagrań); muzyka na ten czas jest trochę ciszej.
+// Głos: Piper „gosia” (pl_PL), licencja CC0. Gdy brakuje nagrania, mówi polski głos przeglądarki, jeśli jest.
 (function () {
   'use strict';
-  const S = window.speechSynthesis, ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('mapa-' + k); localStorage.setItem('mapa-' + k, v); } catch (e) { /* bez pamięci */ } return null; };
+  const S = window.speechSynthesis, AC = window.AudioContext || window.webkitAudioContext, W = (/[?&]v=(\d+)/.exec((document.currentScript || {}).src || '') || [])[1] || '0';
+  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('mapa-' + k); localStorage.setItem('mapa-' + k, v); } catch (e) { /* bez pamięci */ } return null; };
+  const slug = (s) => String(s).toLowerCase().replace(/[ąćęłńóśźżíšěáý]/g, c => ({ 'ą': 'a', 'ć': 'c', 'ę': 'e', 'ł': 'l', 'ń': 'n', 'ó': 'o', 'ś': 's', 'ź': 'z', 'ż': 'z', 'í': 'i', 'š': 's', 'ě': 'e', 'á': 'a', 'ý': 'y' }[c])).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const TLO = .5;          // głośność muzyki podczas komunikatu (część tego, co ustawione)
-  let wl = ls('mowa') !== '0', kol = [], mowi = null, czeka = false, straz = 0; const zle = new Set();
-  const zm = () => { if (O.zmiana) O.zmiana(); };
-  // najlepszy polski głos w tym urządzeniu: naturalne i ulepszone, potem Google, potem zwykłe
-  const glosy = () => (S ? S.getVoices() : []).filter(v => /^pl\b/i.test(v.lang.replace('_', '-')) && !zle.has(v.voiceURI)).map(v => [(/natural|premium|enhanced|ulepsz|rozszerz/i.test(v.name) ? 3 : /google/i.test(v.name) ? 2 : 1), v]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
-  function koniec(u) { if (mowi !== u) return; mowi = null; clearTimeout(straz); if (kol.length) setTimeout(dalej, 350); else if (window.VenMuzyka) window.VenMuzyka.przycisz(1); }
-  function dalej() {
-    if (!S || mowi || czeka || !wl) return; const teraz = Date.now(); kol = kol.filter(k => teraz - k.t < 18e4); if (!kol.length) { if (window.VenMuzyka) window.VenMuzyka.przycisz(1); return; }
-    const g = glosy()[0]; if (!g) { zm(); return; }
-    const k = kol.shift(), u = new SpeechSynthesisUtterance(k.txt); u.voice = g; u.lang = 'pl-PL'; u.volume = 1; u.rate = .95; mowi = u;
-    u.onend = () => koniec(u);
-    u.onerror = (e) => { if (mowi !== u) return; if (e.error === 'not-allowed') { czeka = true; kol = [k]; } else if (/network|voice-unavailable|synthesis/.test(e.error)) { zle.add(g.voiceURI); kol.unshift(k); } koniec(u); zm(); };
-    // niektóre przeglądarki gubią koniec komunikatu – po 25 s idziemy dalej
-    straz = setTimeout(() => { S.cancel(); koniec(u); }, 25000);
-    if (window.VenMuzyka) window.VenMuzyka.przycisz(TLO); setTimeout(() => { if (mowi === u) S.speak(u); }, 500);
+  let wl = ls('mowa') !== '0', kol = [], mowi = null, straz = 0, ctx = null, zablok = false, spis = null, graj = null; const buf = new Map();
+  const zm = () => { if (O.zmiana) O.zmiana(); }, cisza = (x) => { if (window.VenMuzyka) window.VenMuzyka.przycisz(x); };
+  const glosPl = () => (S ? S.getVoices() : []).filter(v => /^pl\b/i.test(v.lang.replace('_', '-')))[0];
+  async function lista() { if (!spis) { try { const r = await fetch('lektor/spis.json?v=' + W); if (r.ok) spis = new Set(await r.json()); } catch (e) { /* następnym razem */ } } return spis || new Set(); }
+  function dekoduj(b) { return new Promise((a, z) => { const p = ctx.decodeAudioData(b, a, z); if (p && p.catch) p.catch(z); }); }
+  async function nagranie(n) {
+    if (buf.has(n)) { const b = buf.get(n); buf.delete(n); buf.set(n, b); return b; }
+    const r = await fetch('lektor/' + n + '.mp3?v=' + W); if (!r.ok) throw new Error('brak nagrania ' + n); const b = await dekoduj(await r.arrayBuffer());
+    // cisza na początku i końcu pliku obcięta, żeby zdanie było płynne
+    const d = b.getChannelData(0); let i = 0, j = d.length - 1; while (i < j && Math.abs(d[i]) < .004) i++; while (j > i && Math.abs(d[j]) < .004) j--;
+    const x = { b, od: Math.max(0, i / b.sampleRate - .02), ile: (j - i) / b.sampleRate + .06 }; buf.set(n, x); if (buf.size > 80) buf.delete(buf.keys().next().value); return x;
   }
+  function kontekst() { if (!ctx && AC) { ctx = new AC(); ctx.onstatechange = () => { if (ctx.state === 'running' && zablok) { zablok = false; zm(); dalej(); } }; } return ctx; }
   // dźwięk wolno włączyć dopiero po kliknięciu na stronie
-  for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, () => { if (czeka) { czeka = false; zm(); setTimeout(dalej, 50); } }, true);
-  if (S && S.addEventListener) S.addEventListener('voiceschanged', () => { zm(); dalej(); });
+  async function gotowy() { const c = kontekst(); if (!c) return false; if (c.state !== 'running') { try { await Promise.race([c.resume(), new Promise(r => setTimeout(r, 700))]); } catch (e) { /* czekamy na kliknięcie */ } } const z = c.state !== 'running'; if (z !== zablok) { zablok = z; zm(); } return !z; }
+  function koniec(k) { if (mowi !== k) return; mowi = null; graj = null; clearTimeout(straz); if (kol.length) setTimeout(dalej, 500); else cisza(1); }
+  async function dalej() {
+    if (mowi || !wl) return; const t = Date.now(); kol = kol.filter(k => t - k.t < 18e4); if (!kol.length) { cisza(1); return; }
+    const k = mowi = kol.shift(); straz = setTimeout(() => koniec(k), 30000);
+    if (!await gotowy()) { if (mowi === k) { mowi = null; clearTimeout(straz); if (!kol.length) kol = [k]; } return; }
+    try {
+      const L = await lista(), cz = k.cz.filter(n => L.has(n) || n.slice(0, 2) !== 't-'); if (!cz.every(n => L.has(n))) throw new Error('brak nagrania');
+      const N = await Promise.all(cz.map(nagranie)); if (mowi !== k) return; cisza(TLO);
+      let o = ctx.currentTime + .6; graj = []; N.forEach((x, i) => { const z = ctx.createBufferSource(); z.buffer = x.b; z.connect(ctx.destination); if (cz[i].slice(0, 2) === "t-") o += .2; z.start(o, x.od, x.ile); graj.push(z); o += x.ile + .03; });
+      O._ost = cz; graj[graj.length - 1].onended = () => koniec(k);
+    } catch (e) {
+      const g = glosPl(); if (!g || mowi !== k) { koniec(k); return; } cisza(TLO); const u = new SpeechSynthesisUtterance(k.mow); u.voice = g; u.lang = 'pl-PL'; u.rate = .95; u.onend = u.onerror = () => koniec(k); O._ost = [k.mow]; S.speak(u);
+    }
+  }
+  for (const t of ['pointerup', 'click', 'keydown', 'touchend']) document.addEventListener(t, () => { if (wl && kontekst() && ctx.state !== 'running') ctx.resume(); }, true);
   const O = window.VenGlos = {
-    zmiana: null, stan: () => ({ wl, czeka, brak: !S || !glosy().length }),
-    powiedz(txt) { if (!wl) return; kol.push({ txt, t: Date.now() }); if (kol.length > 6) kol.shift(); dalej(); },
-    przelacz(proba) { if (wl && czeka) { czeka = false; zm(); dalej(); return; } wl = !wl; ls('mowa', wl ? '1' : '0'); kol = []; if (!wl) { const u = mowi; if (S) S.cancel(); if (u) koniec(u); } else if (proba) O.powiedz(proba); zm(); }
+    zmiana: null, slug, _ost: null, stan: () => ({ wl, czeka: zablok, brak: !AC }), start: () => { if (wl) gotowy(); },
+    powiedz(o) { if (!wl || !o) return; kol.push({ cz: o.cz, mow: o.mow, t: Date.now() }); if (kol.length > 6) kol.shift(); dalej(); },
+    przelacz(proba) { if (wl && zablok) { zablok = false; kol = []; zm(); gotowy().then(() => O.powiedz(proba)); return; } wl = !wl; ls('mowa', wl ? '1' : '0'); kol = []; if (!wl) { const k = mowi; if (graj) graj.forEach(z => { z.onended = null; try { z.stop(); } catch (e) { /* już skończone */ } }); if (S) S.cancel(); if (k) koniec(k); } else O.powiedz(proba); zm(); }
   };
 })();
