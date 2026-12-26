@@ -104,17 +104,17 @@
   // także tuż obok przycisku (kursor pilota jest mało dokładny). Jedno naciśnięcie = jedno działanie.
   const dz = { n: 0, zd: [], dl: 0 };
   function przyciski() {
-    const bok = el.querySelector('.mp-side'); let byl = 0, wsk = 0;
+    const bok = el.querySelector('.mp-side'); let byl = -1e4, typ = '';   // jedno naciśnięcie wysyła kilka zdarzeń: liczy się pierwszy rodzaj, ten sam rodzaj ponownie = nowe naciśnięcie
     const traf = (e) => {
       const b = e.target && e.target.closest && e.target.closest('[data-m]'); if (b) return b; const t = e.changedTouches ? e.changedTouches[0] : e; if (!t || t.clientX === undefined) return null;
-      let naj = null, nd = 18; for (const q of bok.querySelectorAll('[data-m]')) { const c = q.getBoundingClientRect(); if (!c.width) continue; const d = Math.hypot(Math.max(c.left - t.clientX, 0, t.clientX - c.right), Math.max(c.top - t.clientY, 0, t.clientY - c.bottom)); if (d < nd) { nd = d; naj = q; } } return naj;
+      let naj = null, nd = 18; for (const q of bok.querySelectorAll('[data-m]')) { if (q.dataset.m === 'out2') continue; const c = q.getBoundingClientRect(); if (!c.width) continue; const d = Math.hypot(Math.max(c.left - t.clientX, 0, t.clientX - c.right), Math.max(c.top - t.clientY, 0, t.clientY - c.bottom)); if (d < nd) { nd = d; naj = q; } } return naj;
     };
     const f = (e) => {
       const teraz = performance.now(), w = e.type, b = traf(e); if (dz.zd.length < 40) dz.zd.push([w, Math.round(e.clientX || 0), Math.round(e.clientY || 0), b ? b.dataset.m : (e.target && e.target.className && String(e.target.className.baseVal || e.target.className).slice(0, 20)), e.pointerType || '', Math.round(teraz - e.timeStamp)]); slij();
       if (!b || b.disabled) return; const maly = window.innerWidth <= 760, pelny1 = b.dataset.m === 'tv';
-      if (w === 'click') { if (teraz - byl > 900) { byl = teraz; klik(b.dataset.m); } return; }
-      if (maly) return; if (w === 'pointerdown') { wsk = teraz; if (pelny1 || e.button > 0) return; byl = teraz; klik(b.dataset.m); return; }
-      if (pelny1 ? w === 'pointerup' && teraz - byl > 900 : teraz - wsk > 900 && teraz - byl > 900) { byl = teraz; klik(b.dataset.m); }
+      if (w !== 'click' && (maly || e.button > 0 || (pelny1 && w !== 'pointerup'))) return;
+      if (w !== typ && teraz - byl < 900) return; if ((w === 'pointerup' || w === 'mouseup' || w === 'touchend') && !pelny1 && typ !== w && teraz - byl < 900) return;
+      typ = w; byl = teraz; klik(b.dataset.m);
     };
     for (const t of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click']) bok.addEventListener(t, f, { passive: true });
     // strzałki pilota: przechodzenie między przyciskami, OK naciska
@@ -125,13 +125,13 @@
     }); }
   }
   // techniczny dziennik ekranu (wersja, rozmiar, kliknięcia, czas liczenia) – żeby dało się znaleźć usterkę na odległość
-  let slijT = 0; function slij(od) { if (!H || !H.dziennik || slijT || dz.n > 60) return; slijT = setTimeout(() => { slijT = 0; dz.n++; H.dziennik({ zd: dz.zd.splice(0), okno: [window.innerWidth, window.innerHeight, window.devicePixelRatio], rys: Math.round(koszt1), klatka: Math.round(klatka), dl: Math.round(dz.dl), f: jakie(), glos: window.VenGlos && window.VenGlos.stan(), pelny: !!fsEl() }); dz.dl = 0; }, od || 2500); }
+  let sygnal = null, slijT = 0; function slij(od) { if (!H || !H.dziennik || slijT || dz.n > 60) return; slijT = setTimeout(() => { slijT = 0; dz.n++; H.dziennik({ zd: dz.zd.splice(0), okno: [window.innerWidth, window.innerHeight, window.devicePixelRatio], rys: Math.round(koszt1), klatka: Math.round(klatka), dl: Math.round(dz.dl), f: jakie(), glos: window.VenGlos && window.VenGlos.stan(), pelny: !!fsEl(), pam: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null, od: Math.round(performance.now() / 6e4) }); dz.dl = 0; }, od || 2500); }
   try { new PerformanceObserver(l => { for (const x of l.getEntries()) dz.dl = Math.max(dz.dl, x.duration); }).observe({ entryTypes: ['longtask'] }); } catch (e) { /* bez pomiaru */ }
   function klik(m) {
     const b = $('[data-m="' + m + '"]'); b.classList.add('wc'); setTimeout(() => b.classList.remove('wc'), 220);
     if (m === 'in') zoom(1.1, undefined, undefined, false, true); else if (m === 'out') zoom(1 / 1.1, undefined, undefined, false, true); else if (m === 'fit') { view = { k: 1, x: 0, y: 0 }; potem(); }
     else if (m === 'sm' || m === 'lg') { scale = Math.min(2, Math.max(.6, scale * (m === 'lg' ? 1.04 : 1 / 1.04))); H.ls('mapa-napisy', String(scale)); potem(); }
-    else if (m.slice(0, 2) === 'f-') { firma = m.slice(2); H.ls('firma', firma); sel = null; last = null; firmy(); potem(); } else if (m === 'tv') pelny(); else if (m === 'mowa') window.VenGlos.przelacz(ogl[ogl.length - 1]); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m === 'nast') window.VenMuzyka.nastepny(); else if (m === 'nie') window.VenMuzyka.nieGraj(); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') H.wyloguj();
+    else if (m.slice(0, 2) === 'f-') { firma = m.slice(2); H.ls('firma', firma); sel = null; last = null; firmy(); potem(); } else if (m === 'tv') pelny(); else if (m === 'mowa') window.VenGlos.przelacz(ogl[ogl.length - 1]); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m === 'nast') window.VenMuzyka.nastepny(); else if (m === 'nie') window.VenMuzyka.nieGraj(); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') { const w = $('[data-m="out2"]'); if (w.dataset.pewne) H.wyloguj(); else { w.dataset.pewne = '1'; w.textContent = 'Na pewno?'; setTimeout(() => { delete w.dataset.pewne; w.textContent = 'Wyloguj'; }, 5000); } }
   }
   function firmy() { for (const f in FIRMY) $('[data-m="f-' + f + '"]').setAttribute('aria-pressed', String(f === jakie())); }
   function muzyka() {
@@ -375,7 +375,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   function ogloszenia(st, now) {
     const km = Math.floor(now * 4) + '|' + st.D.f + '|' + $('.mp-ogl').clientHeight; if (km === oglMin && oglD === st.D) return; oglMin = km; oglD = st.D;
     const f = st.D.f; if (oglDo === null || oglKey !== f || now < oglDo - 5) { oglKey = f; ogl = zdarzenia(st.D, now - 90, now).slice(-6); }
-    else if (now > oglDo) for (const o of zdarzenia(st.D, oglDo, now)) { if (ogl.some(q => q.k === o.k)) continue; ogl.push(o); if (now - o.t < 3 && window.VenGlos) window.VenGlos.powiedz(o); }
+    else if (now > oglDo) for (const o of zdarzenia(st.D, oglDo, now)) { if (ogl.some(q => q.p === o.p && q.x.key === o.x.key && q.kto === o.kto && Math.abs(q.t - o.t) < 120)) continue; ogl.push(o); if (now - o.t < 3 && window.VenGlos) window.VenGlos.powiedz(o); }
     oglDo = now; ogl = ogl.slice(-6);
     const h = ogl.length ? ogl.slice().reverse().map(o => '<p class="' + (o.p ? 'pr' : 'od') + '"><i>' + clk(o.t) + '</i> <b>' + esc(o.kto) + '</b> ' + esc(o.nap) + ' <em>' + esc(o.poc) + '</em></p>').join('') : '<p>Czekam na najbliższy odjazd albo przyjazd.</p>';
     if (h !== oglHtml || !$('.mp-ogl').firstChild) { oglHtml = h; $('.mp-ogl').innerHTML = h; oglUtnij(); } else if (oglW !== $('.mp-ogl').clientHeight) oglUtnij();
@@ -433,7 +433,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     if (!M || !!M.gotowe !== !!H.plan) { if (!el) box.innerHTML = '<p class="empty">Wczytuję mapę linii…</p>'; if (!await wczytaj()) { box.innerHTML = '<p class="empty">' + err + '</p>'; return; } }
     if (H.state.tab !== 'mapa') return;
     if (!el || !box.contains(el)) { szkielet(); el.classList.toggle('wgr', !!H.wgrywa); ruszaj(); firmy(); if (window.VenMuzyka) { window.VenMuzyka.zmiana = muzyka; window.VenMuzyka.start(); muzyka(); } if (window.VenGlos) { window.VenGlos.zmiana = glos; glos(); window.VenGlos.start(); } }
-    rysuj(true); slij(15000);
+    rysuj(true); slij(15000); if (!sygnal) sygnal = setInterval(() => { dz.n = Math.min(dz.n, 40); slij(1000); }, 36e5);
     if (!timer) timer = setInterval(() => { if (H.state.tab !== 'mapa' || document.hidden || ruch.p.size || zamow) return; try { if (performance.now() - ostatni > Math.max(H.oszczednie ? 14000 : 3500, koszt1 * 12, klatka * 12)) rysuj(false); else tyknij(); } catch (e) { console.error(e); } }, 4000);
   }
   let rt = null; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (H && H.state.tab === 'mapa') rysuj(true); }, 120); });

@@ -13,7 +13,9 @@
   async function wersje() { const r = await V.sb.from('dokumenty').select('sciezka,ver').like('sciezka', 'pliki/%'); if (r.error) throw r.error; wers = {}; for (const x of r.data) wers[x.sciezka.slice(6)] = x.ver; }
   async function wezPlan() {
     if (!wers.plan) return false; if (planW === wers.plan) return host.plan && dzis() <= planM.do ? 'ten sam' : false;
-    const p = await V.plik('pliki/plan'), o = p && JSON.parse(p.json); if (!o || o.wer !== window.VenPlan.WER || dzis() < p.meta.od || dzis() > p.meta.do) return false;
+    let p = null, o = null; for (let i = 0; i < 3 && !o; i++) { if (i) await V.spij(1500); try { p = await V.plik('pliki/plan'); o = p && JSON.parse(p.json); } catch (e) { if (/fetch|network|load failed/i.test(String(e && e.message))) throw e; } }
+    // nowy plan nie do odczytania: zostaje poprzedni, a gdy go nie ma – liczenie awaryjne
+    if (!o && host.plan && dzis() <= planM.do) return 'ten sam'; if (!o || o.wer !== window.VenPlan.WER || dzis() < p.meta.od || dzis() > p.meta.do) return false;
     const x = window.VenPlan.czytaj(o); planW = wers.plan; planM = p.meta; host.plan = x; host.E = x.E; host.state.DB = { exportAbs: x.exp }; return 'nowy';
   }
   // plan z poprzedniego GREX-a: telewizor czeka na nowy, komputer po 3 minutach liczy sam
@@ -24,7 +26,7 @@
   async function tik() {
     if (busy || !host.state.DB) return; busy = true;
     try { if (++licz % 30 === 0) await D.ustawZegar(); if (await dane()) await pokaz(); } catch (e) { console.warn('odświeżanie', e); }
-    try { if (!(await V.sb.auth.getSession()).data.session) location.reload(); } catch (e) { /* za chwilę */ }
+    if (await V.wylogowano()) location.reload();
     busy = false;
   }
   // nowa wersja strony na serwerze: mapa odświeża się sama (ustawienia są zapamiętane), najwyżej raz na 10 minut

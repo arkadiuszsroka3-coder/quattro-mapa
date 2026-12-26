@@ -2,15 +2,42 @@
 (function () {
   'use strict';
   const V = window.VenBaza, $ = (i) => document.getElementById(i);
-  // plan dla mapy (telewizora): liczony tutaj, w tle, po każdym nowym GREX-ie, Dodatku i raz na dobę
-  let ramka = null, planCzas = 0, planKl = '', planOd = 0;
+  const moja = +((/[?&]v=(\d+)/.exec((document.querySelector('script[src*="narzedzie.js"]') || {}).src || '') || [])[1] || 0);
+  // mały pasek z informacją na dole narzędzia
+  let pasek = null, pasekT = 0;
+  function info(t, sek, przycisk) {
+    if (pasek) pasek.remove(); pasek = null; clearTimeout(pasekT); if (!t) return;
+    pasek = document.createElement('div'); pasek.setAttribute('role', 'status'); pasek.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;max-width:calc(100vw - 24px);display:flex;gap:12px;align-items:center;background:#0f2a30;color:#eef6f5;font:600 14px/1.35 system-ui,sans-serif;padding:10px 16px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.35)';
+    const s = document.createElement('span'); s.textContent = t; pasek.appendChild(s);
+    if (przycisk) { const b = document.createElement('button'); b.textContent = przycisk[0]; b.style.cssText = 'font:600 14px system-ui,sans-serif;height:34px;padding:0 14px;border:0;border-radius:7px;background:#ffd23f;color:#1c1600;cursor:pointer'; b.onclick = przycisk[1]; pasek.appendChild(b); }
+    document.body.appendChild(pasek); if (sek) pasekT = setTimeout(() => info(''), sek * 1000);
+  }
+  // Plan dla mapy (telewizora): liczony tutaj, w tle, po każdym nowym GREX-ie, Dodatku i raz na dobę.
+  let ramka = null, planCzas = 0, planKl = '', planOd = 0, planZle = 0, planPokaz = false;
+  function planStan() {
+    const g = V.znana('pliki/grex'); if (!g) return null;
+    const z = ['grex', 'dodatek', 'pamiec'].map(n => (V.znana('pliki/' + n) || {}).ver || '-').join('|'), p = V.znana('pliki/plan'), m = p && p.dane.meta, d = Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date())) / 864e5;
+    return { kl: z + '|' + d, nowe: !m || m.zrodla.join('|') !== z, dzien: !!m && m.od !== d };
+  }
   function planMapy() {
-    const g = V.znana('pliki/grex'); if (!g || ramka) { if (ramka && Date.now() - planCzas > 24e4) { ramka.remove(); ramka = null; } return; }
-    const z = ['grex', 'dodatek', 'pamiec'].map(n => (V.znana('pliki/' + n) || {}).ver || '-').join('|'), p = V.znana('pliki/plan'), m = p && p.dane.meta, dz = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date()), d = Date.parse(dz) / 864e5;
-    if (m && m.zrodla.join('|') === z && m.od === d) return; const kl = z + d; if (kl !== planKl) { planKl = kl; planOd = Date.now(); return; } if (Date.now() - planOd < 10000 || Date.now() - planCzas < 6e4) return;
+    if (ramka) { if (Date.now() - planCzas > 24e4) planKoniec('blad: za długo'); return; }
+    const s = planStan(); if (!s || (!s.nowe && !s.dzien)) return;
+    if (s.kl !== planKl) { planKl = s.kl; planOd = Date.now(); planZle = 0; if (s.nowe) { planPokaz = true; info('Przygotowuję mapę dla telewizora – nie zamykaj jeszcze tej karty.'); } return; }
+    if (Date.now() - planOd < 8000 || Date.now() - planCzas < Math.min(6e5, 3e4 * (planZle + 1))) return;
     planCzas = Date.now(); ramka = document.createElement('iframe'); ramka.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden'; ramka.setAttribute('aria-hidden', 'true'); ramka.tabIndex = -1; ramka.src = 'plan.html?v=' + Date.now().toString(36); document.body.appendChild(ramka);
   }
-  function planGotowy(e) { if (e.origin === location.origin && e.data && e.data.venPlan && ramka) { ramka.remove(); ramka = null; V.sprawdz(); } }
+  function planKoniec(w) { if (ramka) ramka.remove(); ramka = null; const ok = w === 'ok' || w === 'jest'; if (!ok) planZle++; if (planPokaz) { info(ok ? 'Mapa dla telewizora gotowa. Możesz zamknąć kartę.' : planZle > 2 ? 'Nie udało się przygotować mapy dla telewizora. Próbuję dalej, telewizor pokazuje poprzednią.' : 'Przygotowuję mapę dla telewizora – nie zamykaj jeszcze tej karty.', ok ? 8 : 0); if (ok) planPokaz = false; } V.sprawdz(); }
+  function planGotowy(e) { if (e.origin === location.origin && e.data && e.data.venPlan && ramka && e.source === ramka.contentWindow) planKoniec(e.data.venPlan); }
+  // nowa wersja narzędzia: odświeża się sama, gdy nikt z niej nie korzysta; inaczej pokazuje przycisk
+  let ruch = Date.now(), nowaJest = false;
+  async function nowaWersja() {
+    try {
+      if (!nowaJest) { const r = await fetch('index.html', { cache: 'no-store' }); if (!r.ok) return; const v = +((/narzedzie\.js\?v=(\d+)/.exec(await r.text()) || [])[1] || 0); if (!moja || v <= moja) return; nowaJest = true; }
+      let o = 0; try { o = +sessionStorage.getItem('ven-odsw') || 0; } catch (e) { /* bez pamięci */ } if (Date.now() - o < 6e5) return;
+      const l = document.getElementById('loading'), zajete = ramka || planPokaz || (l && !l.classList.contains('hidden'));
+      if (!zajete && (document.hidden || Date.now() - ruch > 3e5)) { try { sessionStorage.setItem('ven-odsw', String(Date.now())); } catch (e) { /* bez pamięci */ } location.reload(); } else if (!zajete) info('Jest nowa wersja narzędzia.', 0, ['Odśwież', () => location.reload()]);
+    } catch (e) { /* za chwilę */ }
+  }
   async function otworz(k) {
     if (k.ekran === 'mapa') { location.replace('mapa.html'); return; }
     const w = await V.wersje(); if (!w.narzedzie || location.hash === '#aktualizacja') { if (k.admin) { V.ekran('start'); return; } if (!w.narzedzie) { V.info('Narzędzie nie jest jeszcze gotowe.', true); return; } }
@@ -19,8 +46,12 @@
     window.fetch = async (u, o) => { const m = /^dodatki\/([\w.]+)/.exec(typeof u === 'string' ? u : ''); if (!m) return stare(u, o); try { return new Response(await V.zasob('dodatki/' + m[1], w['dodatki/' + m[1]])); } catch (e) { return new Response('', { status: 404 }); } };
     window.claude = { use: async (n) => n === 'db' ? V.db : n === 'user' ? { canEdit: async () => k.wgrywa } : null };
     document.open(); document.write(html); document.close();
-    window.addEventListener('message', planGotowy);
-    if (k.wgrywa) { setTimeout(V.historiaNadrob, 8000); setInterval(V.historiaNadrob, 9e5); setInterval(planMapy, 15000); }
+    window.addEventListener('message', planGotowy); for (const t of ['pointerdown', 'keydown', 'scroll']) window.addEventListener(t, () => { ruch = Date.now(); }, { passive: true, capture: true });
+    setInterval(nowaWersja, 3e5); document.addEventListener('visibilitychange', nowaWersja);
+    if (k.wgrywa) {
+      setTimeout(V.historiaNadrob, 8000); setInterval(V.historiaNadrob, 9e5); setInterval(planMapy, 5000);
+      window.addEventListener('beforeunload', (e) => { if (planPokaz && !nowaJest) { e.preventDefault(); e.returnValue = ''; } });
+    }
   }
   $('start-p').addEventListener('change', async (ev) => {
     const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; const st = (t) => { $('start-s').textContent = t; }; $('start-e').textContent = '';

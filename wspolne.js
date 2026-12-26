@@ -6,6 +6,9 @@
   const sb = window.__testSb || window.supabase.createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'quattro-ven' } });
   const V = window.VenBaza = { sb, konto: null };
   const ok = (r) => { if (r.error) throw r.error; return r.data; };
+  // Brak sesji znaczy „wylogowano” tylko wtedy, gdy zniknęła też z pamięci przeglądarki. Przy braku internetu zapis zostaje – wtedy czekamy, bez przeładowania strony.
+  const zapisana = () => { try { return !!localStorage.getItem('quattro-ven'); } catch (e) { return true; } };
+  V.wylogowano = async () => { try { return !(await sb.auth.getSession()).data.session && !zapisana(); } catch (e) { return false; } };
   V.blad = (e) => { const m = String(e && e.message || e || ''); return /fetch|network|load failed/i.test(m) ? 'Brak połączenia z internetem.' : m; };
   V.gz = (txt) => { const u = pako.gzip(txt); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   V.ungz = (b64) => { const b = atob(b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return pako.ungzip(u, { to: 'string' }); };
@@ -35,7 +38,7 @@
   async function sprawdz() {
     if (wToku || !sluch.size) return; wToku = true;
     try {
-      if (!(await sb.auth.getSession()).data.session) { location.reload(); return; }
+      if (await V.wylogowano()) { location.reload(); return; }
       const lista = ok(await T().select('sciezka,ver').not('sciezka', 'like', 'czesci/%').not('sciezka', 'like', 'nauka/%').limit(1000)), teraz = new Map(lista.map(x => [x.sciezka, x.ver]));
       for (const [p, v] of teraz) { const z = znane.get(p); if (!z || z.ver !== v) { const d = ok(await T().select('dane,ver').eq('sciezka', p).maybeSingle()); if (d) znane.set(p, d); } }
       for (const p of [...znane.keys()]) if (!teraz.has(p)) znane.delete(p);
@@ -75,7 +78,7 @@
   V.start = (dalej) => {
     let proba = 0;
     const idz = async () => {
-      const s = (await sb.auth.getSession()).data.session; if (!s) { V.ekran('log'); $('login').focus(); return; }
+      const s = (await sb.auth.getSession()).data.session; if (!s && zapisana()) { V.info('Brak połączenia z internetem. Próbuję ponownie…', true); setTimeout(idz, Math.min(30000, 5000 * ++proba)); return; } if (!s) { V.ekran('log'); $('login').focus(); return; }
       V.info('Wczytuję…');
       try {
         const k = ok(await sb.from('konta').select('wgrywa,admin,ekran').eq('user_id', s.user.id).maybeSingle()); if (!k) { V.info('To konto nie ma jeszcze dostępu.', true); return; }

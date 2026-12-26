@@ -16,9 +16,9 @@
     const r = await fetch('lektor/' + n + '.mp3?v=' + W); if (!r.ok) throw new Error('brak nagrania ' + n); const b = await dekoduj(await r.arrayBuffer());
     // cisza na początku i końcu pliku obcięta, żeby zdanie było płynne
     const d = b.getChannelData(0); let i = 0, j = d.length - 1; while (i < j && Math.abs(d[i]) < .004) i++; while (j > i && Math.abs(d[j]) < .004) j--;
-    const x = { b, od: Math.max(0, i / b.sampleRate - .02), ile: (j - i) / b.sampleRate + .06 }; buf.set(n, x); if (buf.size > 80) buf.delete(buf.keys().next().value); return x;
+    const x = { b, od: Math.max(0, i / b.sampleRate - .02), ile: (j - i) / b.sampleRate + .06 }; buf.set(n, x); if (buf.size > 24) buf.delete(buf.keys().next().value); return x;
   }
-  function kontekst() { if (!ctx && AC) { ctx = new AC(); ctx.onstatechange = () => { if (ctx.state === 'running' && zablok) { zablok = false; zm(); dalej(); } }; } return ctx; }
+  function kontekst() { if (!ctx && AC) { try { ctx = new AC({ sampleRate: 22050 }); } catch (e) { ctx = new AC(); } ctx.onstatechange = () => { if (ctx.state === 'running' && zablok) { zablok = false; zm(); dalej(); } }; } return ctx; }
   // dźwięk wolno włączyć dopiero po kliknięciu na stronie
   async function gotowy() { const c = kontekst(); if (!c) return false; if (c.state !== 'running') { try { await Promise.race([c.resume(), new Promise(r => setTimeout(r, 700))]); } catch (e) { /* czekamy na kliknięcie */ } } const z = c.state !== 'running'; if (z !== zablok) { zablok = z; zm(); } return !z; }
   function koniec(k) { if (mowi !== k) return; mowi = null; graj = null; clearTimeout(straz); if (kol.length) setTimeout(dalej, 500); else cisza(1); }
