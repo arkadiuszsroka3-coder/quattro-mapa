@@ -49,7 +49,7 @@
     const html = await V.zasob('narzedzie', w.narzedzie), stare = window.fetch.bind(window);
     // wbudowane pliki narzędzia (dodatki/…) są w bazie, za logowaniem
     window.fetch = async (u, o) => { const m = /^dodatki\/([\w.]+)/.exec(typeof u === 'string' ? u : ''); if (!m) return stare(u, o); try { return new Response(await V.zasob('dodatki/' + m[1], w['dodatki/' + m[1]])); } catch (e) { return new Response('', { status: 404 }); } };
-    window.claude = { use: async (n) => n === 'db' ? V.db : n === 'user' ? { canEdit: async () => k.wgrywa } : null };
+    window.claude = { use: async (n) => n === 'db' ? V.db : n === 'user' ? { canEdit: async () => k.wgrywa } : n === 'pytania' ? V.pytania : n === 'downloads' ? V.pobierz : null };
     // wygląd: arkusz z numerem wersji i motyw (ciemny / jasny) ustawiony od razu, bez mignięcia
     const motyw = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', strona = html.replace('href="narzedzie.css"', 'href="narzedzie.css?v=' + moja + '"').replace('<html lang="pl">', '<html lang="pl" data-theme="' + motyw + '">');
     document.open(); document.write(strona); document.close();

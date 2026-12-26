@@ -378,7 +378,7 @@ button.tile { cursor: pointer; background: var(--btn); } button.tile:hover { bac
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
-/* ---------- zakładka „Pytanie” (działa tylko w Claude, tu ukryta) ---------- */
+/* ---------- zakładka „Pytanie” ---------- */
 .tab.tab-py { color: var(--accent); }
 .py-form { display: flex; flex-direction: column; gap: 10px; }
 .py-lbl { font-weight: 700; font-size: 16px; }
