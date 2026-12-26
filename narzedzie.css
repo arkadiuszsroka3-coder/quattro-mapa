@@ -390,7 +390,7 @@ button.tile { cursor: pointer; background: var(--btn); } button.tile:hover { bac
 .py-status { font-size: 14px; color: var(--muted); }
 .py-new { margin-left: auto; }
 .py-ex { display: flex; flex-wrap: wrap; gap: 6px; }
-.py-zuz { display: grid; gap: 5px; max-width: 460px; font-size: 14px; }
+.py-zuz { display: grid; gap: 5px; max-width: 640px; font-size: 14px; }
 .py-zuz b { font-size: 16px; }
 .py-zuz .pasek { height: 8px; border-radius: 4px; background: var(--btn); overflow: hidden; }
 .py-zuz .pasek i { display: block; height: 100%; background: var(--accent); }
