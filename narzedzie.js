@@ -10,6 +10,7 @@
     window.fetch = async (u, o) => { const m = /^dodatki\/([\w.]+)/.exec(typeof u === 'string' ? u : ''); if (!m) return stare(u, o); try { return new Response(await V.zasob('dodatki/' + m[1], w['dodatki/' + m[1]])); } catch (e) { return new Response('', { status: 404 }); } };
     window.claude = { use: async (n) => n === 'db' ? V.db : n === 'user' ? { canEdit: async () => k.wgrywa } : null };
     document.open(); document.write(html); document.close();
+    if (k.wgrywa) { setTimeout(V.historiaNadrob, 8000); setInterval(V.historiaNadrob, 9e5); }
   }
   $('start-p').addEventListener('change', async (ev) => {
     const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; const st = (t) => { $('start-s').textContent = t; }; $('start-e').textContent = '';
