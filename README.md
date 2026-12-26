@@ -4,4 +4,4 @@ Strona z logowaniem. W repozytorium jest tylko kod strony; program narzędzia i 
 
 Muzyka na mapie: Kevin MacLeod (incompetech.com), CC BY 3.0, z Wikimedia Commons; Dmitriy Samoylenko, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), z Internet Archive.
 
-Radio na mapie: publiczne strumienie Radia ZET, RMF MAXX, RMF Polskie przeboje i VOX FM (adresy w `muzyka.js`).
+Radio na mapie: publiczne strumienie Radia ZET, RMF MAXX, RMF Polskie przeboje, VOX FM i RMF Hip hop (adresy w `muzyka.js`).

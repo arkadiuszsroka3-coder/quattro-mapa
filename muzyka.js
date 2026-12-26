@@ -14,6 +14,7 @@
     zet: { n: 'Radio ZET', u: ['https://r.dcs.redcdn.pl/sc/o2/Eurozet/live/audio.livx'] },
     maxx: { n: 'RMF MAXX', u: ['https://rs6-krk2.rmfstream.pl/rmf_maxxx', 'https://rs9-krk2.rmfstream.pl/rmf_maxxx', 'https://rs101-krk.rmfstream.pl/rmf_maxxx'] },
     pol: { n: 'RMF Polskie przeboje', u: ['https://rs6-krk2.rmfstream.pl/rmf_polskie_przeboje', 'https://rs9-krk2.rmfstream.pl/rmf_polskie_przeboje', 'https://rs101-krk.rmfstream.pl/rmf_polskie_przeboje'] },
+    rap: { n: 'RMF Hip hop', u: ['https://rs6-krk2.rmfstream.pl/rmf_hip_hop', 'https://rs9-krk2.rmfstream.pl/rmf_hip_hop', 'https://rs101-krk.rmfstream.pl/rmf_hip_hop'] },
     vox: { n: 'VOX FM', u: ['https://ic1.smcdn.pl/3990-1.mp3', 'https://ic2.smcdn.pl/3990-1.mp3', 'https://waw.ic.smcdn.pl/3990-1.mp3'] }
   };
   const autor = (u) => IA[u[1]] ? 'Dmitriy Samoylenko (archive.org), CC BY-SA 3.0' : 'Kevin MacLeod (incompetech.com), CC BY 3.0';
