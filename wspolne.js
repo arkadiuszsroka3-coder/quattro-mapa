@@ -43,7 +43,7 @@
     } catch (e) { console.warn('wspólne dane', e); for (const s of [...sluch]) if (!s.byl && s.err) s.err(e); }
     wToku = false;
   }
-  V.sprawdz = sprawdz;
+  V.sprawdz = sprawdz; V.znana = (p) => znane.get(p);
   function sluchaj(s) { sluch.add(s); if (!petla) petla = setInterval(sprawdz, 20000); setTimeout(sprawdz, 0); return () => sluch.delete(s); }
   const docRef = (p) => ({
     id: idOf(p),
@@ -65,7 +65,7 @@
   });
   V.db = { doc: docRef, collection: (c) => colRef(c, {}) };
   // cały wspólny plik (GREX, Dodatek B, pamięć nauki) złożony z części
-  V.plik = async (p) => { const kind = { dodatek: 'dod', grex: 'dane', pamiec: 'pamiec' }[idOf(p)], s = await docRef(p).get(); if (!s.exists) return null; const d = s.data(); let b = '';
+  V.plik = async (p) => { const kind = { dodatek: 'dod', grex: 'dane', pamiec: 'pamiec', plan: 'plan' }[idOf(p)], s = await docRef(p).get(); if (!s.exists) return null; const d = s.data(); let b = '';
     for (let i = 0; i < d.parts; i++) { const c = await docRef('czesci/' + kind + '_' + d.ver + '_' + i).get(); if (!c.exists) throw new Error('Plik właśnie się zmienia'); b += c.data().d; } return { ver: d.ver, meta: d.meta || {}, uploadedAt: d.uploadedAt, json: V.ungz(b) }; };
 
   // ---------- ekrany i logowanie ----------

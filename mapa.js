@@ -17,7 +17,8 @@
   // kostka na mapie: VEN, pod nim numer pociągu, pod numerem nazwa
   const nrP = (r) => r.tech ? 'techn.' : (/^\s*(\d+)/.exec(num(r)) || [0, num(r)])[1];
   const naz = (r) => r.tech ? '' : num(r).replace(/^\s*\d+[\s/\d]*/, '').trim();
-  const num = (r) => r.tech ? 'przejazd techniczny' : H.E.trainLabel(H.state.DB, r).replace(/\s*\([A-Z]{1,2}\d{1,3}\)\s*/gi, ' ').replace(/^(\d+) \d{2,3} (?=\D)/, '$1 ').trim() || 'przejazd techniczny';
+  const num = (r) => r.nm !== undefined ? r.nm : nazwa(H.E, H.state.DB, r);
+  const nazwa = (E, DB, r) => r.tech ? 'przejazd techniczny' : E.trainLabel(DB, r).replace(/\s*\([A-Z]{1,2}\d{1,3}\)\s*/gi, ' ').replace(/^(\d+) \d{2,3} (?=\D)/, '$1 ').trim() || 'przejazd techniczny';
 
   // które automaty pokazywać: q = Quattro, l = Ledatel, ql = razem; dla obu firm te same zasady i ten sam silnik
   const FIRMY = { q: ['Q', 'Quattro'], l: ['L', 'Ledatel'], ql: ['Q+L', 'Quattro + Ledatel'] };
@@ -29,6 +30,10 @@
   function zbierz() {
     const DB = H.state.DB, day = Math.floor(nowAbs() / 1440), f = jakie();
     if (data && data.DB === DB && data.day === day && data.f === f) return data;
+    if (H.plan) {
+      const x = H.plan.dzien(day) || { n: [0, 0], akt: [] }, akt = x.akt.filter(a => f === 'ql' || H.E.firmOf(a.v) === (f === 'q' ? 'Q' : 'L')), q = f === 'l' ? 0 : x.n[0], l = f === 'q' ? 0 : x.n[1];
+      data = { DB, day, f, all: q + l, allL: l, akt, nie: [] }; prevPos.clear(); layoutAt = 0; return data;
+    }
     const all = lista(DB, f), akt = [], nie = [];
     for (const v of all) {
       let r = null; try { r = H.E.analyzeVen(DB, v, day); } catch (e) { console.warn('VEN ' + v, e); }
@@ -39,17 +44,18 @@
     return data;
   }
   const dodFor = (x) => { const DB = H.state.DB; return DB.prevLite && x.day < DB.prevS ? DB.prevLite.dod : DB.dod; };
-  function miejsce(raw) { const p = M.place(raw); return p ? VM.city(p) : null; }
-  function punkt(c) { const n = PUNKT[c] || c; const i = M.st[n]; return i === undefined ? null : M.nd[i]; }
+  function miejsce(raw) { if (H.plan) return H.plan.miejsce(raw); const p = M.place(raw); return p ? VM.city(p) : null; }
+  const punktM = (M, c) => { const i = M.st[PUNKT[c] || c]; return i === undefined ? null : M.nd[i]; };
+  function punkt(c) { const n = M.gotowe ? c : PUNKT[c] || c; const i = M.st[n]; return i === undefined ? null : M.nd[i]; }
 
   // gdzie jest automat w chwili „now”: w pociągu na trasie albo stoi w mieście między kursami
   function gdzie(a, now) {
     let cur = null, prev = null, next = null;
     for (const x of a.tl) { if (x.depAbs <= now && x.arrAbs > now) cur = x; else if (x.arrAbs <= now) { if (!prev || x.arrAbs >= prev.arrAbs) prev = x; } else if (!next) next = x; }
     if (cur) {
-      const T = VM.trip(M, dodFor(cur), cur);
+      const T = H.plan ? cur.T : VM.trip(M, dodFor(cur), cur);
       if (T) {
-        const B = cur.__B && cur.__T === T ? cur.__B : VM.schedule(M, dodFor(cur), cur, T); try { Object.defineProperty(cur, '__B', { value: B, configurable: true }); Object.defineProperty(cur, '__T', { value: T, configurable: true }); } catch (e) { /* bez pamięci */ }
+        const B = H.plan ? cur.B : cur.__B && cur.__T === T ? cur.__B : VM.schedule(M, dodFor(cur), cur, T); if (!H.plan) try { Object.defineProperty(cur, '__B', { value: B, configurable: true }); Object.defineProperty(cur, '__T', { value: T, configurable: true }); } catch (e) { /* bez pamięci */ }
         const p = VM.posAt(T, B, now - cur.depAbs), q = VM.posAt(T, B, now - cur.depAbs + 3);
         const d = Math.hypot(q.x - p.x, q.y - p.y);
         return { t: 'j', run: cur, T, B, x: p.x, y: p.y, dir: d > .4 ? Math.atan2(q.y - p.y, q.x - p.x) : null, i: p.i };
@@ -142,7 +148,7 @@
   document.addEventListener('fullscreenchange', () => { if (el) $('[data-m="tv"]').textContent = fsEl() ? 'Zmniejsz' : 'Pełny ekran'; });
   // mysz w trybie TV chowa się razem z przyciskami
   let idle = null;
-  function ruszaj() { if (!el) return; el.classList.remove('idle'); clearTimeout(idle); if (tv) idle = setTimeout(() => el && el.classList.add('idle'), 4000); }
+  let ruszT = 0; function ruszaj() { const t = performance.now(); if (!el || t - ruszT < 700) return; ruszT = t; el.classList.remove('idle'); clearTimeout(idle); if (tv) idle = setTimeout(() => el && el.classList.add('idle'), 4000); }
   document.addEventListener('pointermove', ruszaj);
 
   // ---------- przybliżanie i przesuwanie ----------
@@ -257,6 +263,8 @@
     jedzie: '<path d="M13 0L-8 -10.5L-3.6 0L-8 10.5Z"/>', stoiwtrasie: '<circle r="8.5"/>'
   };
   let last = null;
+  // co kilka sekund tylko sprawdzenie, czy zmieniła się minuta (zegar, ogłoszenia); pełny rysunek rzadziej
+  let minuta = -1; function tyknij() { const now = nowAbs(), m = Math.floor(now); if (m === minuta || !last) return; minuta = m; if (Math.floor(now / 1440) !== last.D.day) { rysuj(true); return; } bokZegar(now); ogloszenia(last, now); }
   // przybliżenie i miejsce na mapie zapamiętane (niezależnie od wielkości okna), wracają po odświeżeniu
   function widokZapisz(W, Hh) { const t = view.k === 1 ? '' : [view.k, (W / 2 - view.x) / view.k / W, (Hh / 2 - view.y) / view.k / Hh].map(v => v.toFixed(4)).join(); if (t !== widokTxt) { widokTxt = t; H.ls('widok', t); } }
   function widokWczytaj(W, Hh) { widokTxt = H.ls('widok') || ''; const p = widokTxt.split(',').map(Number); if (p.length === 3 && p.every(isFinite) && p[0] > 1 && p[0] <= 12) view = { k: p[0], x: W / 2 - p[1] * p[0] * W, y: Hh / 2 - p[2] * p[0] * Hh }; }
@@ -271,7 +279,7 @@
     if (widokTxt === null) widokWczytaj(W, Hh); else if (full && !ruch.p.size) widokZapisz(W, Hh);
     const sk = W + 'x' + Hh; if (sk !== sizeKey) { sizeKey = sk; full = true; prevPos.clear(); }
     const now = nowAbs();
-    if (full || !last || performance.now() - layoutAt > Math.max(20000, koszt1 * 60, klatka * 60)) { full = true; }
+    if (full || !last || performance.now() - layoutAt > Math.max(H.oszczednie ? 9e4 : 20000, koszt1 * 60, klatka * 60)) { full = true; }
     const st = full || !last || Math.abs(now - last.now) > .05 ? stan(now) : last; st.now = now; last = st;
     const dol = 0, pad = W > 700 ? 26 : 10, bb = [150, 200, 4055, 3835], k0 = Math.min((W - 2 * pad) / (bb[2] - bb[0]), (Hh - dol - 2 * pad) / (bb[3] - bb[1])), k = k0 * view.k;
     const ox = (W - (bb[2] - bb[0]) * k0) / 2, oy = (Hh - dol - (bb[3] - bb[1]) * k0) / 2;
@@ -400,10 +408,13 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   }
   const rodz = (z) => z.dur === null ? 'stoi' : z.dur >= 240 ? 'nocowanie' : z.dur >= 150 ? 'postój' : 'przystanek';
   const opis = (z, now) => z.next ? '<b>' + when(z.next.depAbs, now) + '</b> ' + esc(num(z.next)) + ' <i>→ ' + esc(H.E.prettyCity(z.next.to)) + '</i>' : 'dalszy kurs nieznany';
-  let bokKey = '';
-  function bok(st, now, full) {
+  function bokZegar(now) {
     const d = new Date(Math.floor(now / 1440) * 864e5), DN = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
     zegar(clk(Math.floor(now)), DN[d.getUTCDay()] + ' ' + H.E.dayLabel(Math.floor(now / 1440)) + '.' + d.getUTCFullYear());
+  }
+  let bokKey = '';
+  function bok(st, now, full) {
+    bokZegar(now);
     const D = st.D, a = D.akt.length, n = D.all, aL = D.akt.filter(q => H.E.firmOf(q.v) === 'L').length, key = [D.f, a, n, st.nj, st.ns, Math.floor(now), st.D.DB.exportAbs, tv].join();
     if (key === bokKey && !full) return; bokKey = key;
     $('.mp-count').innerHTML = '<div class="big"><b>' + a + '</b><span>z ' + n + '</span><h3>' + (D.f === 'q' ? 'vendingi<br>aktywne' : D.f === 'l' ? 'Ledatel<br>aktywne' : 'Q + L<br>aktywne') + '</h3></div>' + (D.f === 'ql' ? '<p class="ql">Quattro <b>' + (a - aL) + '</b> z ' + (n - D.allL) + ' &nbsp; Ledatel <b>' + aL + '</b> z ' + D.allL + '</p>' : '') + '<div class="bar"><i style="width:' + (100 * st.nj / n).toFixed(1) + '%"></i><i class="b" style="width:' + (100 * st.ns / n).toFixed(1) + '%"></i></div><dl><div><dt>jedzie</dt><dd class="a">' + st.nj + '</dd></div><div><dt>stoi</dt><dd class="b">' + st.ns + '</dd></div><div><dt>nieaktywne</dt><dd class="c">' + (n - a) + '</dd></div></dl>';
@@ -412,21 +423,22 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   }
 
   async function wczytaj() {
+    if (H.plan) { if (!M || !M.gotowe) { M = H.plan.M; el = null; } return true; } if (M && M.gotowe) { M = null; el = null; }
     if (M) return true; if (loading) return loading;
     loading = (async () => { try { M = VM.create(H.siec); err = ''; return true; } catch (e) { console.error(e); err = 'Nie udało się wczytać mapy linii. Odśwież stronę.'; return false; } finally { loading = null; } })();
     return loading;
   }
   async function render(host, root) {
     H = host; box = root; const z = Number(H.ls('mapa-napisy')); if (z) scale = z;
-    if (!M) { if (!el) box.innerHTML = '<p class="empty">Wczytuję mapę linii…</p>'; if (!await wczytaj()) { box.innerHTML = '<p class="empty">' + err + '</p>'; return; } }
+    if (!M || !!M.gotowe !== !!H.plan) { if (!el) box.innerHTML = '<p class="empty">Wczytuję mapę linii…</p>'; if (!await wczytaj()) { box.innerHTML = '<p class="empty">' + err + '</p>'; return; } }
     if (H.state.tab !== 'mapa') return;
     if (!el || !box.contains(el)) { szkielet(); el.classList.toggle('wgr', !!H.wgrywa); ruszaj(); firmy(); if (window.VenMuzyka) { window.VenMuzyka.zmiana = muzyka; window.VenMuzyka.start(); muzyka(); } if (window.VenGlos) { window.VenGlos.zmiana = glos; glos(); window.VenGlos.start(); } }
     rysuj(true); slij(15000);
-    if (!timer) timer = setInterval(() => { if (H.state.tab === 'mapa' && !document.hidden && !ruch.p.size && !zamow && performance.now() - ostatni > Math.max(3000, koszt1 * 12, klatka * 12)) { try { rysuj(false); } catch (e) { console.error(e); } } }, 4000);
+    if (!timer) timer = setInterval(() => { if (H.state.tab !== 'mapa' || document.hidden || ruch.p.size || zamow) return; try { if (performance.now() - ostatni > Math.max(H.oszczednie ? 14000 : 3500, koszt1 * 12, klatka * 12)) rysuj(false); else tyknij(); } catch (e) { console.error(e); } }, 4000);
   }
   let rt = null; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (H && H.state.tab === 'mapa') rysuj(true); }, 120); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && H && H.state.tab === 'mapa' && el) rysuj(true); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { mt.clear(); czcionki++; if (H && el && H.state.tab === 'mapa') rysuj(true); });
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { mt.clear(); czcionki++; if (H && el && H.state.tab === 'mapa') rysuj(true); });
-  window.VenMapaWidok = { _ramki: () => { const m = $('.mp-map'), t = $('.geo').getAttribute('transform').match(/-?\d[\d.]*(?:e-?\d+)?/g).map(Number), f = tory(m.clientWidth, m.clientHeight, t[0], t[1], t[2]); return items.filter(q => q.ram).map(q => ({ c: q.o.c, w: Math.round(q.w), h: Math.round(q.h), n: q.nums.length, t: f({ x: q.lx, y: q.ly, w: q.w, h: q.h }).map(Math.round) })); }, render, _stan: () => last, _items: () => items, _naz: nazwaP, _stacja: stacja, _rys: () => rysuj(true), _ogl: () => ogl, _zd: (a, b) => zdarzenia(last.D, a, b), _M: () => M };
+  window.VenMapaWidok = { MIASTA, punktM, nazwa: (DB, r) => nazwa(window.VenEngine, DB, r), _ramki: () => { const m = $('.mp-map'), t = $('.geo').getAttribute('transform').match(/-?\d[\d.]*(?:e-?\d+)?/g).map(Number), f = tory(m.clientWidth, m.clientHeight, t[0], t[1], t[2]); return items.filter(q => q.ram).map(q => ({ c: q.o.c, w: Math.round(q.w), h: Math.round(q.h), n: q.nums.length, t: f({ x: q.lx, y: q.ly, w: q.w, h: q.h }).map(Math.round) })); }, render, _stan: () => last, _items: () => items, _naz: nazwaP, _stacja: stacja, _rys: () => rysuj(true), _ogl: () => ogl, _zd: (a, b) => zdarzenia(last.D, a, b), _M: () => M };
 })();
