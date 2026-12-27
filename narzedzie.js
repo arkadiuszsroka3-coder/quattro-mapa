@@ -17,7 +17,19 @@
   let ramka = null, planCzas = 0, planKl = '', planOd = 0, planZle = 0, planPokaz = false, wgrane = 0;
   const CZEKAJ = 'Nie wyłączaj strony przez 2 minuty. Przygotowuję mapę.';
   // wybrany plik GREX albo Dodatek: komunikat od razu, zanim narzędzie skończy czytać
-  function wgrywanie(e) { const f = e.type === 'drop' ? e.dataTransfer && e.dataTransfer.files : /^f-(dane|dod)$/.test(e.target.id || '') ? e.target.files : null; if (!f || ![...f].some(x => /\.xlsx$/i.test(x.name))) return; wgrane = Date.now(); planPokaz = true; info(CZEKAJ, 0, null, true); }
+  function wgrywanie(e) {
+    const f = e.type === 'drop' ? e.dataTransfer && e.dataTransfer.files : /^f-(dane|dod)$/.test(e.target.id || '') ? e.target.files : null; if (!f || ![...f].some(x => /\.xlsx$/i.test(x.name))) return;
+    // karta ze starym programem (albo wersja próbna) nie wgrywa plików: starszy program mógłby zapisać dane po staremu
+    if (stary || proba) { e.stopImmediatePropagation(); e.preventDefault(); if (e.type === 'change') e.target.value = ''; info(proba ? 'Wersja próbna: wgrywanie plików jest wyłączone.' : 'Ta karta ma starą wersję narzędzia. Odśwież stronę i wgraj plik jeszcze raz.', 0, proba ? null : ['Odśwież', () => location.reload()], true); return; }
+    wgrane = Date.now(); planPokaz = true; info(CZEKAJ, 0, null, true);
+  }
+  // Program narzędzia jest w bazie i zmienia się także bez nowego numeru strony (?v=). Karta pamięta, z którą wersją programu się otworzyła.
+  let progNazwa = 'narzedzie', progVer = null, stary = false, progKiedy = 0, proba = false;
+  async function nowyProgram() {
+    if (stary || !progVer || Date.now() - progKiedy < 5000) return stary; progKiedy = Date.now();
+    try { const w = await V.wersje(); if (w[progNazwa] && w[progNazwa] !== progVer) stary = true; } catch (e) { /* za chwilę */ }
+    return stary;
+  }
   const PLAN_STAT = 3;   // ta sama liczba co STAT w plan.js
   function planStan() {
     const g = V.znana('pliki/grex'); if (!g) return null;
@@ -39,6 +51,7 @@
   let ruch = Date.now(), nowaJest = false;
   async function nowaWersja() {
     try {
+      if (!nowaJest && await nowyProgram()) nowaJest = true;
       if (!nowaJest) { const r = await fetch('index.html', { cache: 'no-store' }); if (!r.ok) return; const v = +((/narzedzie\.js\?v=(\d+)/.exec(await r.text()) || [])[1] || 0); if (!moja || v <= moja) return; nowaJest = true; }
       let o = 0; try { o = +sessionStorage.getItem('ven-odsw') || 0; } catch (e) { /* bez pamięci */ } if (Date.now() - o < 6e5) return;
       const l = document.getElementById('loading'), zajete = ramka || planPokaz || (l && !l.classList.contains('hidden'));
@@ -47,19 +60,27 @@
   }
   async function otworz(k) {
     const w = await V.wersje(); if (!w.narzedzie || location.hash === '#aktualizacja') { if (k.admin) { V.ekran('start'); return; } if (!w.narzedzie) { V.info('Narzędzie nie jest jeszcze gotowe.', true); return; } }
-    const html = await V.zasob('narzedzie', w.narzedzie), stare = window.fetch.bind(window);
+    // wersja próbna programu (tylko admin, adres z ?proba=1): do sprawdzenia zmiany, zanim trafi do wszystkich. Niczego nie zapisuje i nie wgrywa.
+    progNazwa = k.admin && /[?&]proba=1\b/.test(location.search) && w.narzedzie_kopia_proba ? 'narzedzie_kopia_proba' : 'narzedzie'; progVer = w[progNazwa]; proba = progNazwa !== 'narzedzie';
+    const html = await V.zasob(progNazwa, progVer), stare = window.fetch.bind(window);
     // wbudowane pliki narzędzia (dodatki/…) są w bazie, za logowaniem
     window.fetch = async (u, o) => { const m = /^dodatki\/([\w.]+)/.exec(typeof u === 'string' ? u : ''); if (!m) return stare(u, o); try { return new Response(await V.zasob('dodatki/' + m[1], w['dodatki/' + m[1]])); } catch (e) { return new Response('', { status: 404 }); } };
-    window.claude = { use: async (n) => n === 'db' ? V.db : n === 'user' ? { canEdit: async () => k.wgrywa } : n === 'pytania' ? V.pytania : n === 'downloads' ? V.pobierz : null };
+    window.claude = { use: async (n) => n === 'db' ? V.db : n === 'user' ? { canEdit: async () => k.wgrywa && !proba } : n === 'pytania' ? V.pytania : n === 'downloads' ? V.pobierz : null };
     // wygląd: arkusz z numerem wersji i motyw (ciemny / jasny) ustawiony od razu, bez mignięcia
     const motyw = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', strona = html.replace('href="narzedzie.css"', 'href="narzedzie.css?v=' + moja + '"').replace('<html lang="pl">', '<html lang="pl" data-theme="' + motyw + '">');
     document.open(); document.write(strona); document.close();
     window.addEventListener('message', planGotowy); for (const t of ['pointerdown', 'keydown', 'scroll']) window.addEventListener(t, () => { ruch = Date.now(); }, { passive: true, capture: true });
     setInterval(nowaWersja, 3e5); document.addEventListener('visibilitychange', nowaWersja);
+    // zmiana programu w bazie: sprawdzana co minutę oraz tuż przed wgraniem pliku (kliknięcie pola pliku, przeciąganie pliku nad stronę)
+    setInterval(async () => { if (!stary && await nowyProgram()) nowaWersja(); }, 6e4);
+    if (proba) info('WERSJA PRÓBNA narzędzia – do sprawdzenia zmian. Niczego nie zapisuje.', 0, null, true);
     if (k.wgrywa) {
-      setTimeout(V.historiaNadrob, 8000); setInterval(V.historiaNadrob, 9e5); setInterval(planMapy, 5000);
+      for (const t of ['pointerdown', 'dragenter']) document.addEventListener(t, (e) => { if (t === 'dragenter' || (e.target && e.target.closest && e.target.closest('label, input[type=file]'))) nowyProgram(); }, true);
       for (const t of ['change', 'drop']) document.addEventListener(t, wgrywanie, true);
-      window.addEventListener('beforeunload', (e) => { if (planPokaz && !nowaJest) { e.preventDefault(); e.returnValue = ''; } });
+      if (!proba) {
+        setTimeout(V.historiaNadrob, 8000); setInterval(V.historiaNadrob, 9e5); setInterval(planMapy, 5000);
+        window.addEventListener('beforeunload', (e) => { if (planPokaz && !nowaJest) { e.preventDefault(); e.returnValue = ''; } });
+      }
     }
   }
   $('start-p').addEventListener('change', async (ev) => {
