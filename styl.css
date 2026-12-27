@@ -98,3 +98,7 @@ input:focus-visible, button:focus-visible, .pl:focus-within { outline: 4px solid
 @media (min-width: 1500px) and (min-width: 761px) { .mp-count .wi p, .mp .mp-count dt { font-size: 16px; } .mp-count .wi p b { font-size: 34px; } .mp .mp-count dd { font-size: 25px; } .mp .mp-count .ql { font-size: 15px; } .mp .mp-count .bar { height: 6px; } .mp-dol > div { font-size: 12px; } .mp-pole { height: 28%; } }
 @media (max-height: 620px) and (min-width: 761px) { .mp-pole { height: 21%; } .mp-count .wi p, .mp .mp-count dt { font-size: 11px; } .mp-count .wi p b { font-size: 18px; } .mp .mp-count dd { font-size: 14px; } .mp-dol > div { font-size: 8.5px; } }
 @media (max-width: 760px) { .mp-pole { height: 215px; } .mp-stat { flex: none !important; height: 150px; } .mp-dol > div { font-size: 12px; } }
+/* przyciski muzyki i lektora: stałe kolumny, żeby zmiana napisu niczego nie przesuwała; ostatni rząd na wąskim panelu łamie się po dwa */
+.mp-menu { container-type: inline-size; } .mp .mp-menu .r3 { display: grid; grid-template-columns: 1.4fr 1fr 1fr; } .mp .mp-menu .r4 { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+@container (max-width: 270px) { .mp .mp-menu .r4 { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) { .mp .mp-menu .r4 { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } }
