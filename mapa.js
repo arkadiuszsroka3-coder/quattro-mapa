@@ -4,9 +4,9 @@
   const VM = window.VenMapa, NS = 'http://www.w3.org/2000/svg';
   const KOL = ['#ff6b6b', '#ffd23f', '#3ec9ff', '#7ee05f', '#ff8fd6', '#ffa040', '#a99bff', '#2fe0b5', '#f4f06a', '#6fa8ff'];
   // na mapie tylko główne miasta (i te, w których coś stoi)
-  const MIASTA = ['Warszawa', 'Kraków', 'Łódź', 'Wrocław', 'Poznań', 'Gdynia', 'Szczecin', 'Lublin', 'Białystok', 'Katowice', 'Rzeszów', 'Olsztyn', 'Bochnia'];
+  const MIASTA = ['Warszawa', 'Kraków', 'Łódź', 'Wrocław', 'Poznań', 'Gdynia', 'Szczecin', 'Lublin', 'Białystok', 'Katowice', 'Rzeszów', 'Olsztyn', 'Bochnia', 'Zakopane', 'Jelenia Góra', 'Radom', 'Opole', 'Tarnobrzeg'];
   // miasta, których nie ma na liście stacji sieci: punkt na linii wyznaczony z położenia geograficznego (Bochnia: linia Kraków – Tarnów; 27.12.2026, życzenie użytkownika)
-  const DODATKOWE = { 'Bochnia': [2588.5, 3255.8] };
+  const DODATKOWE = { 'Bochnia': [2588.5, 3255.8], 'Zakopane': [2403.5, 3685.7], 'Jelenia Góra': [714.1, 2649.9], 'Radom': [2856.8, 2358.1], 'Opole': [1577.3, 2827.4], 'Tarnobrzeg': [3088.9, 2869.6] };   // pięć ostatnich jest też w sieci – punkty tutaj, żeby były widoczne od razu, zanim plan mapy policzy się od nowa
   // punkt mapy → przybliżone położenie geograficzne (dopasowanie do 128 stacji, średni błąd ok. 6 km) – dla pogody w miastach spoza listy w pogoda.js
   const geoZ = (p) => [-8.79432e-06 * p[0] - 0.00157928 * p[1] + 55.1289, 0.00257204 * p[0] - 1.56838e-05 * p[1] + 13.8466];
   const PUNKT = { 'Warszawa': 'Warszawa Centralna', 'Kraków': 'Kraków Gł.', 'Łódź': 'Łódź Fabryczna', 'Wrocław': 'Wrocław Gł.', 'Poznań': 'Poznań Gł.', 'Gdynia': 'Gdynia Gł.', 'Gdańsk': 'Gdańsk Gł.', 'Szczecin': 'Szczecin Gł.', 'Bydgoszcz': 'Bydgoszcz Gł.', 'Lublin': 'Lublin Gł.', 'Olsztyn': 'Olsztyn Gł.', 'Opole': 'Opole Gł.', 'Toruń': 'Toruń Gł.' };
