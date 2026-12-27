@@ -9,7 +9,8 @@
     maxx: { n: 'RMF MAXX', u: RMF('rmf_maxxx') },
     pol: { n: 'RMF Polskie przeboje', u: RMF('rmf_polskie_przeboje') },
     vox: { n: 'VOX FM', u: ['https://ic1.smcdn.pl/3990-1.mp3', 'https://ic2.smcdn.pl/3990-1.mp3', 'https://waw.ic.smcdn.pl/3990-1.mp3'] },
-    rap: { n: 'RMF Hip hop', u: RMF('rmf_hip_hop') }
+    rap: { n: 'RMF Hip hop', u: RMF('rmf_hip_hop') },
+    rappl: { n: 'RMF Polski hip hop', u: RMF('rmf_ziom') }
   };
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('mapa-' + k); localStorage.setItem('mapa-' + k, v); } catch (e) { /* bez pamięci */ } return null; };
   let a = null, gra = false, czeka = false, bledy = 0, glos = Math.min(1, Math.max(.05, parseFloat(ls('glos')) || .35)), tlo = 1, cel = 1, sciem = 0, noc = false;

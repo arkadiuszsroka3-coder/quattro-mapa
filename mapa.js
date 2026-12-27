@@ -86,7 +86,7 @@
     box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g></svg><svg class="mp-svg gora" aria-hidden="true"><g class="ov"></g></svg></div>' +
       '<aside class="mp-side"><div class="mp-clock"><b><u></u><s></s></b><span></span></div><div class="mp-count"></div><p class="mp-stary" role="status" hidden></p><div class="mp-pole"><section class="mp-ogl" aria-label="Ogłoszenia" aria-live="polite"></section><section class="mp-card hidden" aria-label="Wybrany pociąg albo miasto"></section></div><section class="mp-stat" aria-label="Statystyki"><div class="tr1"></div><button type="button" class="los" data-m="los" aria-label="Wylosuj ciekawostkę">' + kostka(5) + '</button></section>' +
       '<div class="mp-menu"><div class="rz">' + PRZ([['f-q', 'Q', 'Tylko Quattro'], ['f-l', 'L', 'Tylko Ledatel'], ['f-ql', 'Q+L', 'Quattro i Ledatel'], ['in', '+', 'Przybliż'], ['out', '−', 'Oddal'], ['fit', 'Polska', 'Cała Polska'], ['sm', 'A−', 'Mniejsze napisy'], ['lg', 'A+', 'Większe napisy']]) +
-      '</div><div class="rz zr">' + PRZ([['r-jazz', 'Jazz', 'Radio RMF Smooth jazz'], ['r-zet', 'ZET', 'Radio ZET'], ['r-maxx', 'MAXX', 'Radio RMF MAXX'], ['r-pol', 'Polskie', 'Radio RMF Polskie przeboje'], ['r-vox', 'VOX', 'Radio VOX FM'], ['r-rap', 'Rap', 'Radio RMF Hip hop']]) +
+      '</div><div class="rz zr">' + PRZ([['r-jazz', 'Jazz', 'Radio RMF Smooth jazz'], ['r-zet', 'ZET', 'Radio ZET'], ['r-maxx', 'MAXX', 'Radio RMF MAXX'], ['r-pol', 'Polskie', 'Radio RMF Polskie przeboje'], ['r-vox', 'VOX', 'Radio VOX FM'], ['r-rap', 'Rap', 'Radio RMF Hip hop'], ['r-rappl', 'Rap PL', 'Radio RMF Polski hip hop']]) +
       '</div><div class="rz r3">' + PRZ([['muz', '♪ Muzyka', 'Włącz albo wyłącz muzykę'], ['cis', '♪−', 'Muzyka ciszej'], ['glo', '♪+', 'Muzyka głośniej']]) +
       '</div><div class="rz r3">' + PRZ([['mowa', 'Głos', 'Włącz albo wyłącz komunikaty głosowe'], ['mci', 'Głos −', 'Lektor ciszej'], ['mgl', 'Głos +', 'Lektor głośniej']]) +
       '</div><div class="rz r4">' + PRZ([['noc', 'Cisza 22–6', 'Cisza nocna: od 22:00 do 6:00 bez głosu i muzyki'], ['tv', 'Pełny ekran', 'Pełny ekran']].concat(H.wgrywa ? [['grex', 'Narzędzie', 'Przejdź do narzędzia']] : [], WYL)) + '</div></div><div class="mp-dol"><div class="mp-foot"></div><div class="mp-muz"></div></div></aside></div>';
@@ -459,16 +459,28 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     if (P.length) L.push(['Pociągi z automatem dziś', '<b>' + new Set(P.map(o => poc1(o.x))).size + '</b>', P.length + ' ' + odm(P.length, 'kurs', 'kursy', 'kursów') + ' w obie strony<br>dojechało ' + dojech + ' · jedzie ' + jedzie + ' · wyjedzie ' + (P.length - dojech - jedzie)]);
     const mx = Math.max(...ruch), hT = Math.floor((now - d0) / 60), hM = ruch.indexOf(mx);
     // wykres słupkowy od zera; oś pionowa: okrągłe liczby, najwyżej 5 podpisów; słupek „t” (teraz, dziś) jest żółty
-    const wykres = (l, t, os, nap) => {
-      const m = Math.max(...l), krok = [1, 2, 5, 10, 20, 25, 50, 100].find(k => m <= k * 4) || 200, gora = Math.max(1, Math.ceil(m / krok)) * krok, osie = Array.from({ length: gora / krok + 1 }, (_, i) => i * krok);
-      return '<div class="wy' + (gora >= 100 ? ' o3' : '') + '"><div class="oy">' + osie.map(n => '<span style="bottom:' + (100 * n / gora).toFixed(1) + '%">' + n + '</span>').join('') + '</div><div class="sl">' + osie.map(n => '<hr style="bottom:' + (100 * n / gora).toFixed(1) + '%">').join('') + l.map((n, h) => '<i' + (h === t ? ' class="t"' : '') + ' style="height:' + (n ? Math.max(1, 100 * n / gora) : 0).toFixed(1) + '%">' + (nap ? nap(n) : '') + '</i>').join('') + '</div></div>' + os;
+    // zb = przybliżenie: gdy słupki są prawie równe (różnica poniżej 1/4), oś zaczyna się tuż pod najniższym słupkiem, a nie od zera;
+    // skala dobiera się sama do wartości (liczymy w dziesiątych, żeby nie było ułamków w rodzaju 96,30000001). Zwraca też „dol” – od czego zaczyna się oś.
+    const skala = (l, zb) => {
+      const w = l.map(n => Math.round(n * 10)), hi = Math.max(...w), lo = Math.min(...w), r = hi - lo;
+      if (zb && r > 0 && lo > 0 && r * 4 < hi) {
+        const k = [1, 2, 5, 10, 20, 50, 100, 200, 250, 500, 1000].find(q => r * 1.5 <= q * 4) || 2000, d = Math.max(0, Math.floor((lo - r / 2) / k) * k), g = Math.ceil(hi / k) * k;
+        if (d > 0) return { dol: d / 10, gora: g / 10, osie: Array.from({ length: Math.round((g - d) / k) + 1 }, (_, i) => (d + i * k) / 10), ulamek: k % 10 > 0 };
+      }
+      const m = Math.max(...l), krok = [1, 2, 5, 10, 20, 25, 50, 100].find(q => m <= q * 4) || 200, gora = Math.max(1, Math.ceil(m / krok)) * krok;
+      return { dol: 0, gora, osie: Array.from({ length: gora / krok + 1 }, (_, i) => i * krok), ulamek: false };
+    };
+    const wykres = (l, t, os, nap, S) => {
+      S = S || skala(l); const z = S.gora - S.dol, p = (n) => (100 * (n - S.dol) / z).toFixed(1), op = (n) => S.ulamek ? n.toFixed(1).replace('.', ',') : String(n), sz = Math.max(...S.osie.map(n => op(n).length)) >= 3;
+      return '<div class="wy' + (sz ? ' o3' : '') + '"><div class="oy">' + S.osie.map(n => '<span style="bottom:' + p(n) + '%">' + op(n) + '</span>').join('') + '</div><div class="sl">' + S.osie.map(n => '<hr style="bottom:' + p(n) + '%">').join('') + l.map((n, h) => '<i' + (h === t ? ' class="t"' : '') + ' style="height:' + (n ? Math.max(1, 100 * (n - S.dol) / z) : 0).toFixed(1) + '%">' + (nap ? nap(n) : '') + '</i>').join('') + '</div></div>' + os;
     };
     if (mx) L.push(['Automaty w ruchu godzina po godzinie', wykres(ruch, hT, '<div class="os"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>'), 'najwięcej ok. ' + hM + ':30, jedzie wtedy ' + mx, 'w']);
     // użycie w dni tygodnia: ile różnych automatów jeździ średnio danego dnia, z ostatnich 12 tygodni historii (liczy baza, przychodzi z planem)
     const td = H.plan.tydz;
     if (td && td.t.length === 7) {
       const w = td.t.map(q => D.f === 'q' ? q[2] : D.f === 'l' ? q[3] : q[2] + q[3]), dt = (new Date(D.day * 864e5).getUTCDay() + 6) % 7, j = (n) => Math.round(n * 10) / 10, KD = ['w poniedziałek', 'we wtorek', 'w środę', 'w czwartek', 'w piątek', 'w sobotę', 'w niedzielę'], hi = Math.max(...w.map(j)), lo = Math.min(...w.map(j)), kt = (v) => { const l = KD.filter((x, i) => j(w[i]) === v); return l.length > 2 ? l.length + ' dni' : l.map((x, i) => i ? x.replace(/^we? /, '') : x).join(' i '); };
-      if (hi > 0) L.push(['Ile automatów jeździ: dni tygodnia', wykres(w, dt, '<div class="os o7">' + ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'].map((x, i) => '<span' + (i === dt ? ' class="t"' : '') + '>' + x + '</span>').join('') + '</div>', (n) => '<b>' + Math.floor(j(n)) + '<small>,' + Math.round(j(n) * 10) % 10 + '</small></b>'), hi === lo ? 'codziennie tyle samo; średnia z ' + Math.round(td.dni / 7) + ' tyg.' : 'najwięcej ' + kt(hi) + ', najmniej ' + kt(lo) + ', różnica ' + (Math.round(100 * (hi - lo) / hi) || 'poniżej 1') + '%; średnia z ' + Math.round(td.dni / 7) + ' tyg.', 'w']);
+      const SK = skala(w.map(j), true), od = SK.dol ? '; skala od ' + String(SK.dol).replace('.', ',') : '';
+      if (hi > 0) L.push(['Ile automatów jeździ: dni tygodnia', wykres(w, dt, '<div class="os o7">' + ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'].map((x, i) => '<span' + (i === dt ? ' class="t"' : '') + '>' + x + '</span>').join('') + '</div>', (n) => '<b>' + Math.floor(j(n)) + '<small>,' + Math.round(j(n) * 10) % 10 + '</small></b>', SK), hi === lo ? 'codziennie tyle samo; średnia z ' + Math.round(td.dni / 7) + ' tyg.' : 'najwięcej ' + kt(hi) + ', najmniej ' + kt(lo) + ', różnica ' + (Math.round(100 * (hi - lo) / hi) || 'poniżej 1') + '%; średnia z ' + Math.round(td.dni / 7) + ' tyg.' + od, 'w']);
     }
     const S5 = [...stac].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pl'));
     if (S5.length) L.push(['Najwięcej automatów obsługuje dziś', lista(S5.map(q => [esc(q[0]), q[1]]), 5), 'nocowania, postoje i przystanki do północy', 'l']);
@@ -587,7 +599,9 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     const P = o.T.p, f = (q) => 'M' + q.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
     a.setAttribute('d', f(P.slice(0, o.i + 1).concat([[o.x, o.y]]))); b.setAttribute('d', f([[o.x, o.y]].concat(P.slice(o.i + 1)))); a.setAttribute('stroke', o.kol); b.setAttribute('stroke', o.kol);
   }
-  function wybierz(id) { sel = sel === id ? null : id; rysuj(true); }
+  // na stronie TV (pilot, nikt nie stoi przy ekranie) wybrany pociąg albo miasto zamyka się samo po 10 s (27.12.2026, życzenie użytkownika)
+  let selT = 0;
+  function wybierz(id) { sel = sel === id ? null : id; clearTimeout(selT); if (sel && H.oszczednie) selT = setTimeout(() => { if (el && sel === id) { sel = null; rysuj(true); } }, 10000); rysuj(true); }
   // wybrany pociąg albo miasto: w panelu, na miejscu ogłoszeń, żeby niczego nie zasłaniać na mapie; ogłoszenia i głos działają pod spodem
   function karta(now) {
     const c = $('.mp-card'), o = items.find(q => q.id === sel); $('.mp-side').classList.toggle('wyb', !!o); if (!o) { c.classList.add('hidden'); return; }
