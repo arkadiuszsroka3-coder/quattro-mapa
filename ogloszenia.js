@@ -1,5 +1,6 @@
 // Ogłoszenia na mapie: nagrany polski lektor (katalog lektor/, złożony z krótkich nagrań); muzyka na ten czas jest trochę ciszej.
-// Głos: Piper „gosia” (pl_PL), licencja CC0. Gdy brakuje nagrania, mówi polski głos przeglądarki, jeśli jest.
+// Głos (od v42): syntetyczny lektor Supertonic 3, spokojny głos kobiecy nr 5 (Supertone Inc., model na licencji OpenRAIL-M). Nie naśladuje żadnej prawdziwej osoby.
+// Gdy brakuje nagrania, mówi polski głos przeglądarki, jeśli jest.
 (function () {
   'use strict';
   const S = window.speechSynthesis, AC = window.AudioContext || window.webkitAudioContext, W = (/[?&]v=(\d+)/.exec((document.currentScript || {}).src || '') || [])[1] || '0';
