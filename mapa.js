@@ -84,11 +84,11 @@
   const WYL = [['out2', 'Wyloguj', 'Wyloguj']];
   function szkielet() {
     box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g></svg><svg class="mp-svg gora" aria-hidden="true"><g class="ov"></g></svg></div>' +
-      '<aside class="mp-side"><div class="mp-clock"><b></b><span></span></div><div class="mp-count"></div><div class="mp-pole"><section class="mp-ogl" aria-label="Ogłoszenia" aria-live="polite"></section><section class="mp-card hidden" aria-label="Wybrany pociąg albo miasto"></section></div>' +
+      '<aside class="mp-side"><div class="mp-clock"><b><u></u><s></s></b><span></span></div><div class="mp-count"></div><div class="mp-pole"><section class="mp-ogl" aria-label="Ogłoszenia" aria-live="polite"></section><section class="mp-card hidden" aria-label="Wybrany pociąg albo miasto"></section></div><section class="mp-stat" aria-label="Statystyki" title="Kliknij, żeby zobaczyć następną"></section>' +
       '<div class="mp-menu"><div class="rz">' + PRZ([['f-q', 'Q', 'Tylko Quattro'], ['f-l', 'L', 'Tylko Ledatel'], ['f-ql', 'Q+L', 'Quattro i Ledatel'], ['in', '+', 'Przybliż'], ['out', '−', 'Oddal'], ['fit', 'Polska', 'Cała Polska'], ['sm', 'A−', 'Mniejsze napisy'], ['lg', 'A+', 'Większe napisy']]) +
       '</div><div class="rz zr">' + PRZ([['r-jazz', 'Jazz', 'Radio RMF Smooth jazz'], ['r-zet', 'ZET', 'Radio ZET'], ['r-maxx', 'MAXX', 'Radio RMF MAXX'], ['r-pol', 'Polskie', 'Radio RMF Polskie przeboje'], ['r-vox', 'VOX', 'Radio VOX FM'], ['r-rap', 'Rap', 'Radio RMF Hip hop']]) +
       '</div><div class="rz">' + PRZ([['muz', '♪ Muzyka', 'Włącz albo wyłącz muzykę'], ['cis', '♪−', 'Muzyka ciszej'], ['glo', '♪+', 'Muzyka głośniej']]) +
-      '</div><div class="rz">' + PRZ([['mowa', 'Głos', 'Włącz albo wyłącz komunikaty głosowe'], ['noc', 'Cisza 22–6', 'Cisza nocna: od 22:00 do 6:00 bez głosu i muzyki'], ['tv', 'Pełny ekran', 'Pełny ekran']].concat(H.wgrywa ? [] : WYL)) + (H.wgrywa ? '</div><div class="rz">' + PRZ([['grex', 'Narzędzie', 'Przejdź do narzędzia']].concat(WYL)) : '') + '</div></div><div class="mp-foot"></div><div class="mp-muz"></div></aside></div>';
+      '</div><div class="rz">' + PRZ([['mowa', 'Głos', 'Włącz albo wyłącz komunikaty głosowe'], ['noc', 'Cisza 22–6', 'Cisza nocna: od 22:00 do 6:00 bez głosu i muzyki'], ['tv', 'Pełny ekran', 'Pełny ekran']].concat(H.wgrywa ? [] : WYL)) + (H.wgrywa ? '</div><div class="rz">' + PRZ([['grex', 'Narzędzie', 'Przejdź do narzędzia']].concat(WYL)) : '') + '</div></div><div class="mp-dol"><div class="mp-foot"></div><div class="mp-muz"></div></div></aside></div>';
     el = box.querySelector('.mp'); if (tv) el.classList.add('tv');
     const g = $('.geo');
     const pl = M.net.pl; let d = 'M'; for (let i = 0; i < pl.length; i += 2) d += pl[i] / 2 + ' ' + pl[i + 1] / 2 + 'L';
@@ -99,7 +99,8 @@
     gesty($('.mp-map'));
     $('.ov').addEventListener('click', e => { const t = e.target.closest('[data-id]'); if (t && !ruch.moved) wybierz(t.dataset.id); });
     $('.mp-card').addEventListener('click', e => { if (e.target.closest('[data-x]')) { sel = null; rysuj(true); return; }  });
-    sizeKey = ''; zegKl = ''; oglMin = '';
+    $('.mp-stat').addEventListener('click', () => { statI++; statT = Date.now(); statPokaz(); });
+    sizeKey = ''; zegKl = ''; oglMin = ''; sekM = -1; statHtml = '';
   }
   // Przyciski: pilot telewizora potrafi zgubić zwykłe „kliknięcie”, więc na dużym ekranie działa już samo naciśnięcie,
   // także tuż obok przycisku (kursor pilota jest mało dokładny). Jedno naciśnięcie = jedno działanie.
@@ -107,7 +108,7 @@
   function przyciski() {
     const bok = el.querySelector('.mp-side'); let byl = -1e4, typ = '';   // jedno naciśnięcie wysyła kilka zdarzeń: liczy się pierwszy rodzaj, ten sam rodzaj ponownie = nowe naciśnięcie
     const traf = (e) => {
-      const b = e.target && e.target.closest && e.target.closest('[data-m]'); if (b) return b; if (e.target && e.target.closest && e.target.closest('.mp-card')) return null; const t = e.changedTouches ? e.changedTouches[0] : e; if (!t || t.clientX === undefined) return null;
+      const b = e.target && e.target.closest && e.target.closest('[data-m]'); if (b) return b; if (e.target && e.target.closest && e.target.closest('.mp-card,.mp-stat')) return null; const t = e.changedTouches ? e.changedTouches[0] : e; if (!t || t.clientX === undefined) return null;
       let naj = null, nd = 18; for (const q of bok.querySelectorAll('[data-m]')) { if (q.dataset.m === 'out2') continue; const c = q.getBoundingClientRect(); if (!c.width) continue; const d = Math.hypot(Math.max(c.left - t.clientX, 0, t.clientX - c.right), Math.max(c.top - t.clientY, 0, t.clientY - c.bottom)); if (d < nd) { nd = d; naj = q; } } return naj;
     };
     const f = (e) => {
@@ -273,7 +274,7 @@
   };
   let last = null;
   // co kilka sekund tylko sprawdzenie, czy zmieniła się minuta (zegar, ogłoszenia); pełny rysunek rzadziej
-  let minuta = -1; function tyknij() { const now = nowAbs(), m = Math.floor(now); if (m === minuta || !last) return; minuta = m; if (Math.floor(now / 1440) !== last.D.day) { rysuj(true); return; } bokZegar(now); ogloszenia(last, now); }
+  let minuta = -1; function tyknij() { const now = nowAbs(), m = Math.floor(now); if (m === minuta || !last) return; minuta = m; if (Math.floor(now / 1440) !== last.D.day) { rysuj(true); return; } bokZegar(now); ogloszenia(last, now); statystyki(last, now); }
   // przybliżenie i miejsce na mapie zapamiętane (niezależnie od wielkości okna), wracają po odświeżeniu
   function widokZapisz(W, Hh) { const t = view.k === 1 ? '' : [view.k, (W / 2 - view.x) / view.k / W, (Hh / 2 - view.y) / view.k / Hh].map(v => v.toFixed(4)).join(); if (t !== widokTxt) { widokTxt = t; H.ls('widok', t); } }
   function widokWczytaj(W, Hh) { widokTxt = H.ls('widok') || ''; const p = widokTxt.split(',').map(Number); if (p.length === 3 && p.every(isFinite) && p[0] > 1 && p[0] <= 12) view = { k: p[0], x: W / 2 - p[1] * p[0] * W, y: Hh / 2 - p[2] * p[0] * Hh }; }
@@ -349,7 +350,7 @@
       else s += '<g class="lb ra' + on + '" data-id="' + esc(o.id) + '" font-size="' + o.fr.toFixed(1) + '"><rect class="tl" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" rx="' + rx + '"/>' + o.nums.map((v, i) => tx('n', x + o.sr[i % o.per], y + o.fr * .98 + Math.floor(i / o.per) * o.wier, v)).join('') + '</g>';
     }
     ov.innerHTML = s;
-    trasa(); bok(st, now, full); ogloszenia(st, now); karta(now);
+    trasa(); bok(st, now, full); ogloszenia(st, now); karta(now); statystyki(st, now);
   }
   // ---------- ogłoszenia: odjazdy i przyjazdy dokładnie wtedy, kiedy pokazuje je mapa ----------
   let oglD = null, ogl = [], oglDo = null, oglKey = '', oglHtml = '';
@@ -389,14 +390,66 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     const h = ogl.length ? ogl.slice().reverse().map(o => '<p class="' + (o.p ? 'pr' : 'od') + '"><i>' + clk(o.t) + '</i> <b>' + esc(o.kto) + '</b> ' + esc(o.nap) + ' <em>' + esc(o.poc) + '</em></p>').join('') : '<p>Czekam na najbliższy odjazd albo przyjazd.</p>';
     if (h !== oglHtml || !$('.mp-ogl').firstChild) { oglHtml = h; $('.mp-ogl').innerHTML = h; oglUtnij(); } else if (oglW !== $('.mp-ogl').clientHeight) oglUtnij();
   }
-  // zegar i data na całą szerokość panelu
-  let zegKl = '', czcionki = 0;
+  // zegar z sekundami i data pośrodku panelu
+  let zegKl = '', czcionki = 0, sekM = -1;
   function zegar(g, d) {
-    for (const x of $('.mp-clock').children) if (x.scrollWidth > x.clientWidth + 1) x.style.fontSize = Math.floor(parseFloat(x.style.fontSize || getComputedStyle(x).fontSize) * x.clientWidth / x.scrollWidth * .98) + 'px';
-    const kz = g + d + $('.mp-clock').clientWidth + 'x' + window.innerHeight + '|' + czcionki; if (kz === zegKl) return; zegKl = kz;
-    const c = $('.mp-clock'), W = c.clientWidth, Hs = Math.min(window.innerHeight, 3000), cs = getComputedStyle(c.firstChild).fontFamily, sz = (t, w) => { cv.font = w + ' 100px ' + cs; return cv.measureText(t).width / 100; };
-    const a = c.firstChild, b = c.lastChild, fa = Math.floor(Math.min(W / sz('00:00', 700) * .95, Hs * .2)), fb = Math.floor(Math.min(W / sz(d, 600) * .99, Hs * .05));
-    if (a.textContent !== g) a.textContent = g; if (b.textContent !== d) b.textContent = d; a.style.fontSize = fa + 'px'; b.style.fontSize = fb + 'px'; for (const x of c.children) if (x.scrollWidth > x.clientWidth) x.style.fontSize = Math.floor(parseFloat(x.style.fontSize) * x.clientWidth / x.scrollWidth * .98) + 'px';
+    const c = $('.mp-clock'), a = c.firstChild, u = a.firstChild, b = c.lastChild; if (u.textContent !== g) u.textContent = g; if (b.textContent !== d) b.textContent = d;
+    const kz = d + c.clientWidth + 'x' + window.innerHeight + '|' + czcionki; if (kz === zegKl) return; zegKl = kz;
+    const W = c.clientWidth, Hs = Math.min(window.innerHeight, 3000), cs = getComputedStyle(a).fontFamily, sz = (t, w) => { cv.font = w + ' 100px ' + cs; return cv.measureText(t).width / 100; };
+    a.style.fontSize = Math.floor(Math.min(W / (sz('00:00', 700) + sz('00', 700) * .42 + .08) * .96, Hs * .2)) + 'px'; b.style.fontSize = Math.floor(Math.min(W / sz(d, 600) * .99, Hs * .05)) + 'px';
+    for (const x of c.children) if (x.scrollWidth > x.clientWidth) x.style.fontSize = Math.floor(parseFloat(x.style.fontSize) * x.clientWidth / x.scrollWidth * .98) + 'px';
+  }
+  // co sekundę zmieniają się tylko cyfry sekund; reszta panelu raz na minutę
+  function sekundy() {
+    if (!H || !el || !el.isConnected || H.state.tab !== 'mapa' || document.hidden) return; const n = nowAbs() + 1e-6, m = Math.floor(n), t = String(Math.floor((n - m) * 60)).padStart(2, '0'), x = $('.mp-clock s');
+    if (m !== sekM) { sekM = m; bokZegar(n); } if (x.textContent !== t) x.textContent = t;
+    if (Date.now() - statT > 12000) { statT = Date.now(); statI++; statPokaz(); }
+  }
+
+  // ---------- statystyki: liczone z planu raz na minutę, pokazywane po kolei ----------
+  let statI = 0, statT = 0, statK = '', statL = [], statHtml = '';
+  const PTKM = 5.62, dlug = new WeakMap(), tys = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
+  // ile km trasy ma za sobą pociąg po „min” minutach od odjazdu
+  function kmPo(x, min) {
+    const T = x.T; let c = dlug.get(T); if (!c) { c = [0]; for (let i = 1; i < T.p.length; i++) c.push(c[i - 1] + Math.hypot(T.p[i][0] - T.p[i - 1][0], T.p[i][1] - T.p[i - 1][1]) / PTKM); dlug.set(T, c); }
+    if (min >= x.arrAbs - x.depAbs) return c[c.length - 1]; if (min <= 0) return 0; const p = VM.posAt(T, x.B, min); return c[p.i] + Math.hypot(p.x - T.p[p.i][0], p.y - T.p[p.i][1]) / PTKM;
+  }
+  function statLicz(D, now) {
+    const L = [], d0 = D.day * 1440, d1 = d0 + 1440, poc = new Map(), ruch = new Array(24).fill(0), noc = new Map(); const rek = [], godz = [0, 0]; let km = 0, kmD = 0;
+    for (const a of D.akt) {
+      let kv = 0;
+      for (const x of a.tl) {
+        if (x.arrAbs <= d0 || x.depAbs >= d1) continue;
+        for (let h = 0; h < 24; h++) { const t = d0 + h * 60 + 30; if (x.depAbs <= t && x.arrAbs > t) ruch[h]++; }
+        if (x.T) { const od = kmPo(x, d0 - x.depAbs), dz = kmPo(x, now - x.depAbs), k = kmPo(x, d1 - x.depAbs); kmD += k - od; if (dz > od) { km += dz - od; kv += dz - od; } }
+        if (x.tech || x.depAbs < d0) continue;
+        const k = num(x) + '|' + x.depAbs + '|' + x.from, o = poc.get(k); if (o) { o.v.push(a.v); continue; } poc.set(k, { x, v: [a.v], km: x.T ? kmPo(x, 1e9) : 0 });
+      }
+      if (kv >= 1) rek.push([esc(venT([a.v])), kv]);
+      const g = gdzie(a, d1 + 180); if (g && g.t === 's' && (g.dur === null || g.dur >= 240) && g.next) noc.set(g.c, (noc.get(g.c) || 0) + 1);
+    }
+    for (const z of zdarzenia(D, now, now + 60)) godz[z.p]++;
+    const czas = (m) => Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + Math.round(m % 60) + ' min' : ''), P = [...poc.values()], dojech = P.filter(o => o.x.arrAbs <= now).length, jedzie = P.filter(o => o.x.depAbs <= now && o.x.arrAbs > now).length;
+    const okr = (n) => tys(n >= 1000 ? Math.round(n / 100) * 100 : n >= 100 ? Math.round(n / 10) * 10 : n);
+    // [tytuł, treść, dopisek, rodzaj]: l = lista z paskami, w = wykres, reszta = jedna duża liczba
+    const lista5 = (l) => l.slice(0, 5).map(q => '<div><span>' + q[0] + '</span><u><i style="width:' + (100 * q[1] / l[0][1]).toFixed(1) + '%"></i></u><b>' + okr(q[1]) + '</b></div>').join('');
+    if (kmD) L.push(['Dziś przejechane razem', '<b>' + okr(km) + '</b> km', 'wszystkie automaty, do północy ok. ' + okr(kmD) + ' km']);
+    rek.sort((a, b) => b[1] - a[1]); if (rek.length) L.push(['Najwięcej km dziś, od północy do teraz', lista5(rek), '', 'l']);
+    const tr = P.filter(o => o.km).sort((a, b) => b.km - a.km); if (tr.length) L.push(['Najdłuższe trasy dziś (km)', lista5(tr.map(o => [esc(num(o.x)), o.km])), esc(H.E.prettyCity(tr[0].x.from)) + ' → ' + esc(H.E.prettyCity(tr[0].x.to)) + ', ' + esc(venT(tr[0].v)) + ', ' + czas(tr[0].x.arrAbs - tr[0].x.depAbs), 'l']);
+    if (P.length) L.push(['Pociągi z automatem dziś', '<b>' + P.length + '</b>', 'dojechało ' + dojech + ' · jedzie ' + jedzie + ' · wyjedzie ' + (P.length - dojech - jedzie)]);
+    const mx = Math.max(...ruch), hT = Math.floor((now - d0) / 60), hM = ruch.indexOf(mx);
+    if (mx) L.push(['Automaty w ruchu, godzina po godzinie', '<div class="sl">' + ruch.map((n, h) => '<i' + (h === hT ? ' class="t"' : '') + ' style="height:' + Math.max(3, 100 * n / mx).toFixed(0) + '%"></i>').join('') + '</div><div class="os"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>', 'najwięcej ok. ' + hM + ':30, jedzie wtedy ' + mx, 'w']);
+    const N = [...noc].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pl')); if (N.length) L.push(['Najbliższa noc: ile automatów gdzie', lista5(N.map(q => [esc(q[0]), q[1]])), '', 'l']);
+    L.push(['W najbliższej godzinie', '<b>' + godz[0] + '</b> rusza, <b>' + godz[1] + '</b> dojeżdża', 'pociągi z automatem']);
+    return L;
+  }
+  function statystyki(st, now) {
+    const k = Math.floor(now) + '|' + st.D.f + '|' + st.D.day; if (k === statK && statL.length) return; statK = k;
+    try { statL = H.plan ? statLicz(st.D, now) : []; } catch (e) { console.error(e); statL = []; } statPokaz();
+  }
+  function statPokaz() {
+    const n = statL.length, o = n ? statL[statI % n] : null; const h = o ? '<h3>' + o[0] + '</h3><div class="g' + (o[3] ? ' ' + o[3] : '') + '">' + o[1] + '</div>' + (o[2] ? '<p>' + o[2] + '</p>' : '') + '<div class="kr" aria-hidden="true">' + statL.map((q, i) => '<i' + (i === statI % n ? ' class="t"' : '') + '></i>').join('') + '</div>' : '<p>Statystyki pojawią się z gotowym planem mapy.</p>';
+    if (h !== statHtml) { statHtml = h; $('.mp-stat').innerHTML = h; }
   }
   function trasa() {
     const o = items.find(q => q.id === sel && q.t === 'j'), a = $('.tr0'), b = $('.tr');
@@ -428,9 +481,9 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     bokZegar(now);
     const D = st.D, a = D.akt.length, n = D.all, aL = D.akt.filter(q => H.E.firmOf(q.v) === 'L').length, key = [D.f, a, n, st.nj, st.ns, Math.floor(now), st.D.DB.exportAbs, tv].join();
     if (key === bokKey && !full) return; bokKey = key;
-    $('.mp-count').innerHTML = '<div class="big"><b>' + a + '</b><span>z ' + n + '</span><h3>' + (D.f === 'q' ? 'vendingi<br>aktywne' : D.f === 'l' ? 'Ledatel<br>aktywne' : 'Q + L<br>aktywne') + '</h3></div>' + (D.f === 'ql' ? '<p class="ql">Quattro <b>' + (a - aL) + '</b> z ' + (n - D.allL) + ' &nbsp; Ledatel <b>' + aL + '</b> z ' + D.allL + '</p>' : '') + '<div class="bar"><i style="width:' + (100 * st.nj / n).toFixed(1) + '%"></i><i class="b" style="width:' + (100 * st.ns / n).toFixed(1) + '%"></i></div><dl><div><dt>jedzie</dt><dd class="a">' + st.nj + '</dd></div><div><dt>stoi</dt><dd class="b">' + st.ns + '</dd></div><div><dt>nieaktywne</dt><dd class="c">' + (n - a) + '</dd></div></dl>';
+    $('.mp-count').innerHTML = '<div class="wi"><p><b>' + a + '</b> z ' + n + ' ' + (D.f === 'q' ? 'aktywne' : D.f === 'l' ? 'Ledatel' : 'Q+L') + '</p><dl><div><dt>jedzie</dt><dd class="a">' + st.nj + '</dd></div><div><dt>stoi</dt><dd class="b">' + st.ns + '</dd></div><div><dt>nieaktywne</dt><dd class="c">' + (n - a) + '</dd></div></dl></div>' + (D.f === 'ql' ? '<p class="ql">Quattro <b>' + (a - aL) + '</b> z ' + (n - D.allL) + ' &nbsp; Ledatel <b>' + aL + '</b> z ' + D.allL + '</p>' : '') + '<div class="bar"><i style="width:' + (100 * st.nj / n).toFixed(1) + '%"></i><i class="b" style="width:' + (100 * st.ns / n).toFixed(1) + '%"></i></div>';
     const e = D.DB.exportAbs;
-    $('.mp-foot').innerHTML = 'GREX z ' + H.E.dayLabel(Math.floor(e / 1440)) + ' ' + clk(e) + '. Według rozkładu, nie GPS.' + (st.bez.length ? ' Bez miejsca na mapie: VEN ' + st.bez.map(esc).join(', ') + '.' : '');
+    $('.mp-foot').innerHTML = 'GREX z ' + H.E.dayLabel(Math.floor(e / 1440)) + ' ' + clk(e) + ', wg rozkładu, nie GPS.' + (st.bez.length ? ' Bez miejsca na mapie: VEN ' + st.bez.map(esc).join(', ') + '.' : '');
   }
 
   async function wczytaj() {
@@ -439,12 +492,13 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     loading = (async () => { try { M = VM.create(H.siec); err = ''; return true; } catch (e) { console.error(e); err = 'Nie udało się wczytać mapy linii. Odśwież stronę.'; return false; } finally { loading = null; } })();
     return loading;
   }
+  let sekT = null;
   async function render(host, root) {
     H = host; box = root; const z = Number(H.ls('mapa-napisy')); if (z) scale = z;
     if (!M || !!M.gotowe !== !!H.plan) { if (!el) box.innerHTML = '<p class="empty">Wczytuję mapę linii…</p>'; if (!await wczytaj()) { box.innerHTML = '<p class="empty">' + err + '</p>'; return; } }
     if (H.state.tab !== 'mapa') return;
     if (!el || !box.contains(el)) { szkielet(); el.classList.toggle('wgr', !!H.wgrywa); nocKl = ''; cisza(nowAbs()); ruszaj(); firmy(); if (window.VenMuzyka) { window.VenMuzyka.zmiana = muzyka; window.VenMuzyka.start(); muzyka(); } if (window.VenGlos) { window.VenGlos.zmiana = glos; glos(); window.VenGlos.start(); } }
-    rysuj(true); slij(15000); if (!sygnal) sygnal = setInterval(() => { dz.n = Math.min(dz.n, 40); slij(1000); }, 36e5);
+    rysuj(true); sekundy(); if (!sekT) { statT = Date.now(); sekT = setInterval(sekundy, 250); } slij(15000); if (!sygnal) sygnal = setInterval(() => { dz.n = Math.min(dz.n, 40); slij(1000); }, 36e5);
     if (!timer) timer = setInterval(() => { if (H.state.tab !== 'mapa' || document.hidden || ruch.p.size || zamow) return; try { if (performance.now() - ostatni > Math.max(H.oszczednie ? 14000 : 3500, koszt1 * 12, klatka * 12)) rysuj(false); else tyknij(); } catch (e) { console.error(e); } }, 4000);
   }
   let rt = null; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (H && H.state.tab === 'mapa') rysuj(true); }, 120); });
