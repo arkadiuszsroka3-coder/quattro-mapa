@@ -418,7 +418,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   // ---------- statystyki: liczone z planu raz na minutę, pokazywane po kolei ----------
   // cienki pasek na dole okna pokazuje, ile zostało do następnej statystyki; rysuje go sama przeglądarka (animacja w styl.css), tu tylko start od nowa
   function odlicz() { statT = Date.now(); const s = $('.mp-stat'), a = s.classList.contains('o1'); s.classList.toggle('o1', !a); s.classList.toggle('o2', a); }
-  let statI = 0, statT = 0, statK = '', statL = [], statHtml = '';
+  let statP = null, statI = 0, statT = 0, statK = '', statL = [], statHtml = '';
   const PTKM = 5.62, dlug = new WeakMap(), tys = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
   // ile km trasy ma za sobą pociąg po „min” minutach od odjazdu
   function kmPo(x, min) {
@@ -475,7 +475,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     return L;
   }
   function statystyki(st, now) {
-    const k = Math.floor(now) + '|' + st.D.f + '|' + st.D.day; if (k === statK && statL.length) return; if (losO && k.split('|').slice(1).join() !== statK.split('|').slice(1).join()) losO = null; statK = k;
+    const k = Math.floor(now) + '|' + st.D.f + '|' + st.D.day; if (k === statK && statP === H.plan && statL.length) return; statP = H.plan; if (losO && k.split('|').slice(1).join() !== statK.split('|').slice(1).join()) losO = null; statK = k;
     try { statL = H.plan ? statLicz(st.D, now) : []; } catch (e) { console.error(e); statL = []; } statPokaz();
   }
   function statPokaz() {

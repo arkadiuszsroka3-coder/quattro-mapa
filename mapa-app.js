@@ -22,10 +22,23 @@
   function zaStary() { const z = V.zrodla(wers).join(); if (z === planM.zrodla.join()) { starszy = 0; return false; } if (!starszy) starszy = Date.now(); return Date.now() - starszy > 18e4; }
   async function sam() { if (!D.E) await D.silnik(); const zm = await D.pliki(); if (!D.P.grex) throw new Error('Nie ma jeszcze wgranego GREX-a.'); if (!zm && !host.plan && D.dzien === dzis()) return false; host.plan = null; planW = null; host.E = D.E; host.siec = D.siec; host.state.DB = D.przelicz(dzis()); return true; }
   async function dane() { await wersje(); const p = await wezPlan(); if (p && !zaStary()) return p === 'nowy'; return sam(); }
+  // Plan liczy narzędzie. Gdy ktoś zamknie je za wcześnie albo go nie otworzy, dokańcza to mapa otwarta na koncie, które może wgrywać – w tle, tą samą stroną plan.html.
+  let ramka = null, brakOd = 0, proba = 0, zle = 0;
+  function dokoncz() {
+    if (!V.konto || !V.konto.wgrywa || !wers.grex) return;
+    if (ramka) { if (Date.now() - proba > 24e4) koniec('blad: za długo'); return; }
+    const inne = !planM || V.zrodla(wers).join() !== planM.zrodla.join(), dzien = !!planM && (planM.od !== dzis() || planM.stat !== window.VenPlan.STAT);
+    if (!inne && !dzien) { brakOd = 0; zle = 0; return; } if (!brakOd) brakOd = Date.now();
+    // nowy GREX: najpierw 90 s dla narzędzia, które właśnie go wgrało
+    if (Date.now() - brakOd < (inne ? 9e4 : 1e4) || Date.now() - proba < Math.min(6e5, 6e4 * zle)) return;
+    proba = Date.now(); ramka = document.createElement('iframe'); ramka.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden'; ramka.setAttribute('aria-hidden', 'true'); ramka.tabIndex = -1; ramka.src = 'plan.html?v=' + Date.now().toString(36); document.body.appendChild(ramka);
+  }
+  function koniec(w) { if (ramka) ramka.remove(); ramka = null; if (w !== 'ok' && w !== 'jest') { zle++; console.warn('plan mapy', w); } else tik(); }
+  window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.venPlan && ramka && e.source === ramka.contentWindow) koniec(e.data.venPlan); });
   async function pokaz() { V.ekran('mapa'); await window.VenMapaWidok.render(host, $('mapa')); }
   async function tik() {
     if (busy || !host.state.DB) return; busy = true;
-    try { if (++licz % 30 === 0) await D.ustawZegar(); if (await dane()) await pokaz(); } catch (e) { console.warn('odświeżanie', e); }
+    try { if (++licz % 30 === 0) await D.ustawZegar(); if (await dane()) await pokaz(); dokoncz(); } catch (e) { console.warn('odświeżanie', e); }
     if (await V.wylogowano()) location.reload();
     busy = false;
   }
