@@ -448,8 +448,8 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     if (P.length) L.push(['Pociągi z automatem dziś', '<b>' + new Set(P.map(o => poc1(o.x))).size + '</b>', 'kursów w obie strony ' + P.length + ': dojechało ' + dojech + ' · jedzie ' + jedzie + ' · wyjedzie ' + (P.length - dojech - jedzie)]);
     const mx = Math.max(...ruch), hT = Math.floor((now - d0) / 60), hM = ruch.indexOf(mx);
     if (mx) L.push(['Automaty w ruchu, godzina po godzinie', '<div class="sl">' + ruch.map((n, h) => '<i' + (h === hT ? ' class="t"' : '') + ' style="height:' + Math.max(3, 100 * n / mx).toFixed(0) + '%"></i>').join('') + '</div><div class="os"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>', 'najwięcej ok. ' + hM + ':30, jedzie wtedy ' + mx, 'w']);
-    const S3 = [...stac].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pl')).slice(0, 3);
-    if (S3.length) L.push(['Najwięcej automatów obsługuje dziś', lista5(S3.map(q => [esc(q[0]), q[1]])), 'nocowania, postoje i przystanki do północy', 'l m3']);
+    const S5 = [...stac].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pl'));
+    if (S5.length) L.push(['Najwięcej automatów obsługuje dziś', lista5(S5.map(q => [esc(q[0]), q[1]])), 'nocowania, postoje i przystanki do północy', 'l m5']);
     return L;
   }
   function statystyki(st, now) {
