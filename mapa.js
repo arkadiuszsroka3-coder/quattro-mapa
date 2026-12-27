@@ -100,7 +100,7 @@
     gesty($('.mp-map'));
     $('.ov').addEventListener('click', e => { const t = e.target.closest('[data-id]'); if (t && !ruch.moved) wybierz(t.dataset.id); });
     $('.mp-card').addEventListener('click', e => { if (e.target.closest('[data-x]')) { sel = null; rysuj(true); return; }  });
-    $('.mp-stat').addEventListener('click', () => { statI++; statT = Date.now(); statPokaz(); });
+    $('.mp-stat').addEventListener('click', () => { statI++; odlicz(); statPokaz(); });
     sizeKey = ''; zegKl = ''; oglMin = ''; sekM = -1; statHtml = '';
   }
   // Przyciski: pilot telewizora potrafi zgubić zwykłe „kliknięcie”, więc na dużym ekranie działa już samo naciśnięcie,
@@ -404,10 +404,12 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   function sekundy() {
     if (!H || !el || !el.isConnected || H.state.tab !== 'mapa' || document.hidden) return; const n = nowAbs() + 1e-6, m = Math.floor(n), t = String(Math.floor((n - m) * 60)).padStart(2, '0'), x = $('.mp-clock s');
     if (m !== sekM) { sekM = m; bokZegar(n); } if (x.textContent !== t) x.textContent = t;
-    if (Date.now() - statT >= 6000) { statT = Date.now(); statI++; statPokaz(); }
+    if (Date.now() - statT >= 6000) { odlicz(); statI++; statPokaz(); }
   }
 
   // ---------- statystyki: liczone z planu raz na minutę, pokazywane po kolei ----------
+  // cienki pasek na dole okna pokazuje, ile zostało do następnej statystyki; rysuje go sama przeglądarka (animacja w styl.css), tu tylko start od nowa
+  function odlicz() { statT = Date.now(); const s = $('.mp-stat'), a = s.classList.contains('o1'); s.classList.toggle('o1', !a); s.classList.toggle('o2', a); }
   let statI = 0, statT = 0, statK = '', statL = [], statHtml = '';
   const PTKM = 5.62, dlug = new WeakMap(), tys = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
   // ile km trasy ma za sobą pociąg po „min” minutach od odjazdu
@@ -447,7 +449,9 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     const poc1 = (x) => nazwaP(x).toLowerCase() || num(x), byly = new Set(), tr = P.filter(o => o.km).sort((a, b) => b.km - a.km).filter(o => { const k = poc1(o.x); if (byly.has(k)) return false; byly.add(k); return true; }); if (tr.length) L.push(['Najdłuższe trasy dziś (km)', lista(tr.map(o => [esc(num(o.x)), o.km]), 8), esc(H.E.prettyCity(tr[0].x.from)) + ' ↔ ' + esc(H.E.prettyCity(tr[0].x.to)) + ', ' + esc(venT(tr[0].v)) + ', ' + czas(tr[0].x.arrAbs - tr[0].x.depAbs), 'l']);
     if (P.length) L.push(['Pociągi z automatem dziś', '<b>' + new Set(P.map(o => poc1(o.x))).size + '</b>', P.length + ' ' + odm(P.length, 'kurs', 'kursy', 'kursów') + ' w obie strony<br>dojechało ' + dojech + ' · jedzie ' + jedzie + ' · wyjedzie ' + (P.length - dojech - jedzie)]);
     const mx = Math.max(...ruch), hT = Math.floor((now - d0) / 60), hM = ruch.indexOf(mx);
-    if (mx) L.push(['Automaty w ruchu, godzina po godzinie', '<div class="sl">' + ruch.map((n, h) => '<i' + (h === hT ? ' class="t"' : '') + ' style="height:' + Math.max(3, 100 * n / mx).toFixed(0) + '%"></i>').join('') + '</div><div class="os"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>', 'najwięcej ok. ' + hM + ':30, jedzie wtedy ' + mx, 'w']);
+    // oś pionowa: okrągłe liczby, najwyżej 5 podpisów
+    const krok = [1, 2, 5, 10, 20, 25, 50, 100].find(k => mx <= k * 4) || 200, gora = Math.max(1, Math.ceil(mx / krok)) * krok, osie = Array.from({ length: gora / krok + 1 }, (_, i) => i * krok);
+    if (mx) L.push(['Automaty w ruchu, godzina po godzinie', '<div class="wy"><div class="oy">' + osie.map(n => '<span style="bottom:' + (100 * n / gora).toFixed(1) + '%">' + n + '</span>').join('') + '</div><div class="sl">' + osie.map(n => '<hr style="bottom:' + (100 * n / gora).toFixed(1) + '%">').join('') + ruch.map((n, h) => '<i' + (h === hT ? ' class="t"' : '') + ' style="height:' + (n ? Math.max(1, 100 * n / gora) : 0).toFixed(1) + '%"></i>').join('') + '</div></div><div class="os"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>', 'najwięcej ok. ' + hM + ':30, jedzie wtedy ' + mx, 'w']);
     const S5 = [...stac].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pl'));
     if (S5.length) L.push(['Najwięcej automatów obsługuje dziś', lista(S5.map(q => [esc(q[0]), q[1]]), 5), 'nocowania, postoje i przystanki do północy', 'l']);
     return L;
@@ -507,7 +511,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     if (!M || !!M.gotowe !== !!H.plan) { if (!el) box.innerHTML = '<p class="empty">Wczytuję mapę linii…</p>'; if (!await wczytaj()) { box.innerHTML = '<p class="empty">' + err + '</p>'; return; } }
     if (H.state.tab !== 'mapa') return;
     if (!el || !box.contains(el)) { szkielet(); el.classList.toggle('wgr', !!H.wgrywa); nocKl = ''; cisza(nowAbs()); ruszaj(); firmy(); if (window.VenMuzyka) { window.VenMuzyka.zmiana = muzyka; window.VenMuzyka.start(); muzyka(); } if (window.VenGlos) { window.VenGlos.zmiana = glos; glos(); window.VenGlos.start(); } }
-    rysuj(true); sekundy(); if (!sekT) { statT = Date.now(); sekT = setInterval(sekundy, 250); } slij(15000); if (!sygnal) sygnal = setInterval(() => { dz.n = Math.min(dz.n, 40); slij(1000); }, 36e5);
+    rysuj(true); sekundy(); if (!sekT) { odlicz(); sekT = setInterval(sekundy, 250); } slij(15000); if (!sygnal) sygnal = setInterval(() => { dz.n = Math.min(dz.n, 40); slij(1000); }, 36e5);
     if (!timer) timer = setInterval(() => { if (H.state.tab !== 'mapa' || document.hidden || ruch.p.size || zamow) return; try { if (performance.now() - ostatni > Math.max(H.oszczednie ? 14000 : 3500, koszt1 * 12, klatka * 12)) rysuj(false); else tyknij(); } catch (e) { console.error(e); } }, 4000);
   }
   let rt = null; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (H && H.state.tab === 'mapa') rysuj(true); }, 120); });
