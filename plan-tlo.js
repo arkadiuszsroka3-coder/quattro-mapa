@@ -3,12 +3,18 @@
   'use strict';
   const V = window.VenBaza, D = window.VenDane; let w = 'blad';
   const aktualny = async (z, dz) => { const p = await V.db.doc('pliki/plan').get(), m = p.exists && p.data().meta; return !!m && m.wer === window.VenPlan.WER && m.zrodla.join('|') === z.join('|') && m.od === dz && m.stat === window.VenPlan.STAT; };
-  // historia do statystyk miesiąca: bieżący miesiąc, a przez pierwsze 3 dni miesiąca cały poprzedni. Czeka, aż ostatni GREX trafi do historii.
+  // historia do statystyk: bieżący miesiąc (przez pierwsze 3 dni miesiąca cały poprzedni) i użycie w dni tygodnia z 12 tygodni.
+  // Czeka, aż ostatni GREX trafi do historii w całości: długi plik zapisuje się porcjami, więc musi być jego pierwszy i ostatni dzień (albo od 15 s nic już nie przybywa).
   async function historia(dz) {
     try {
-      const g = D.P.grex.meta, pl = (g.last && g.last.name) || g.name; for (let i = 0; pl && i < 12; i++) { const r = await V.sb.from('historia_pliki').select('plik').eq('plik', pl).limit(1); if (r.error || r.data.length) break; await V.spij(5000); }
+      const g = D.P.grex.meta, l = g.last || g, pl = l.name, dt = (n) => new Date(n * 864e5).toISOString().slice(0, 10); let ile = 0, bez = 0;
+      for (let i = 0; pl && i < 48; i++) {
+        const r = await V.sb.from('historia_pliki').select('od,do').eq('plik', pl).limit(1000); if (r.error) break; const q = r.data.filter(x => x.od);
+        if (q.some(x => x.od <= dt(l.from)) && q.some(x => x.do >= dt(l.to))) break; if (r.data.length && r.data.length === ile) { if (++bez >= 3) break; } else bez = 0; ile = r.data.length; if (!ile && i >= 12) break; await V.spij(5000);
+      }
       const d = new Date(dz * 864e5), p = d.getUTCDate() <= 3 ? 1 : 0, iso = (m, n) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, n)).toISOString().slice(0, 10);
-      const r = await V.sb.rpc('historia_okres', { p_od: iso(-p, 1), p_do: iso(1 - p, 0) }); if (r.error) throw r.error; return r.data;
+      const r = await V.sb.rpc('historia_okres', { p_od: iso(-p, 1), p_do: iso(1 - p, 0) }); if (r.error) throw r.error;
+      const t = await V.sb.rpc('historia_dni_tygodnia', { p_tygodni: 12 }); if (t.error) console.warn('dni tygodnia', t.error); return Object.assign({}, r.data, { tydz: t.error ? null : t.data });
     } catch (e) { console.warn('historia do statystyk', e); return null; }
   }
   const zrodla = async () => { const r = await V.sb.from('dokumenty').select('sciezka,ver').like('sciezka', 'pliki/%'); if (r.error) throw r.error; const w = {}; for (const x of r.data) w[x.sciezka.slice(6)] = x.ver; return V.zrodla(w); };

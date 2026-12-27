@@ -1,7 +1,7 @@
 // Gotowy plan dla mapy: na 10 dni naprzód, dla każdego automatu przejazdy z trasą i godzinami. Liczy go narzędzie (plan.html w tle), mapa tylko rysuje.
 (function () {
   'use strict';
-  const DAY = 1440, DNI = 10, WER = 1, STAT = 2, VM = window.VenMapa;   // STAT: podnieść, gdy zmieni się liczenie statystyk miesiąca (plan policzy się od nowa)
+  const DAY = 1440, DNI = 10, WER = 1, STAT = 3, VM = window.VenMapa;   // STAT: podnieść, gdy zmieni się liczenie statystyk miesiąca (plan policzy się od nowa)
   // mniej punktów: pomijany jest punkt, jeśli bez niego pociąg w żadnej chwili nie przesunie się o więcej niż tol
   function uprosc(P, tol, stale, czas) {
     const zost = new Uint8Array(P.length); zost[0] = zost[P.length - 1] = 1; for (const i of stale) zost[i] = 1;
@@ -87,7 +87,7 @@
     // lekka sieć do narysowania: te same linie z mniejszą liczbą punktów
     const g = [], b = []; M.ed.forEach((e, i) => { const P = M.pts[i]; (e[3] >= 95 ? g : b).push(uprosc(P, 1.2, [], false).flatMap(q => [z1(P[q][0]), z1(P[q][1])])); });
     const pk = {}; for (const c of new Set(W.MIASTA.concat(Object.values(miej).filter(Boolean)))) { const p = W.punktM(M, c); if (p) pk[c] = [z1(p[0]), z1(p[1])]; }
-    return { wer: WER, exp, mies, dni, R, S, miej, etyk, pk, siec: { g, b, pl: D.siec.pl } };
+    return { wer: WER, exp, mies, tydz: (hist && hist.tydz) || null, dni, R, S, miej, etyk, pk, siec: { g, b, pl: D.siec.pl } };
   }
   // rozpakowanie na mapie: te same nazwy pól, jakich używa rysowanie
   function czytaj(o) {
@@ -100,7 +100,7 @@
       firmOf: (v) => /^F/i.test(String(v)) ? 'L' : 'Q', venLabel: (d, v) => o.etyk[v] || 'VEN ' + v, prettyStation: (s) => s, prettyCity: (s) => o.etyk['#' + s] || s };
     const par = (a) => { const p = []; for (let i = 0; i < a.length; i += 2) p.push([a[i], a[i + 1]]); return p; }, st = {}, nd = []; for (const c in o.pk) { st[c] = nd.length; nd.push(o.pk[c]); }
     const M = { net: { pl: o.siec.pl }, nd, st, ed: o.siec.g.map(() => [0, 0, 0, 100]).concat(o.siec.b.map(() => [0, 0, 0, 0])), pts: o.siec.g.concat(o.siec.b).map(par), gotowe: true };
-    return { E, M, miejsce: (n) => o.miej[n] || null, dzien: (d) => { if (d !== ost) { ost = d; S = []; R = []; } const x = o.dni[d]; return x && { n: x.n, akt: x.akt.map(a => ({ v: a[0], r: null, tl: a[1].map(kurs) })) }; }, exp: o.exp, mies: o.mies || null };
+    return { E, M, miejsce: (n) => o.miej[n] || null, dzien: (d) => { if (d !== ost) { ost = d; S = []; R = []; } const x = o.dni[d]; return x && { n: x.n, akt: x.akt.map(a => ({ v: a[0], r: null, tl: a[1].map(kurs) })) }; }, exp: o.exp, mies: o.mies || null, tydz: o.tydz || null };
   }
   window.VenPlan = { zrob, czytaj, WER, DNI, STAT, _mies: miesiac };
 })();

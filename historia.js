@@ -14,8 +14,9 @@
   }
   async function zapisz(runs, plik) {
     const W = wiersze(runs), e = eksport(plik); let i = 0;
-    // długi plik w porcjach po ok. 4000 kursów, zawsze całymi dniami
-    while (i < W.length) { let j = Math.min(W.length, i + 4000); while (j < W.length && W[j].d === W[j - 1].d) j++; let r; for (let n = 0; n < 4; n++) { if (n) await V.spij(4000 * n); r = await V.sb.rpc('zapisz_historie', { p_plik: plik, p_eksport: e, p_wiersze: W.slice(i, j) }); if (!r.error) break; } if (r.error) throw r.error; i = j; }
+    // długi plik w porcjach po ok. 4000 kursów, zawsze całymi dniami, od najnowszych (gdyby ktoś zamknął stronę w połowie, zabraknie najstarszych)
+    const P = []; while (i < W.length) { let j = Math.min(W.length, i + 4000); while (j < W.length && W[j].d === W[j - 1].d) j++; P.unshift([i, j]); i = j; }
+    for (const [i, j] of P) { let r; for (let n = 0; n < 4; n++) { if (n) await V.spij(4000 * n); r = await V.sb.rpc('zapisz_historie', { p_plik: plik, p_eksport: e, p_wiersze: W.slice(i, j) }); if (!r.error) break; } if (r.error) throw r.error; }
   }
   // wywoływane przez narzędzie zaraz po wgraniu GREX-a: cały plik, zanim narzędzie przytnie go do 14 dni
   let praca = Promise.resolve();
