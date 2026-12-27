@@ -2,7 +2,15 @@
 (async function () {
   'use strict';
   const V = window.VenBaza, D = window.VenDane; let w = 'blad';
-  const aktualny = async (z, dz) => { const p = await V.db.doc('pliki/plan').get(), m = p.exists && p.data().meta; return !!m && m.wer === window.VenPlan.WER && m.zrodla.join('|') === z.join('|') && m.od === dz; };
+  const aktualny = async (z, dz) => { const p = await V.db.doc('pliki/plan').get(), m = p.exists && p.data().meta; return !!m && m.wer === window.VenPlan.WER && m.zrodla.join('|') === z.join('|') && m.od === dz && m.stat === window.VenPlan.STAT; };
+  // historia do statystyk miesiąca: bieżący miesiąc, a przez pierwsze 3 dni miesiąca cały poprzedni. Czeka, aż ostatni GREX trafi do historii.
+  async function historia(dz) {
+    try {
+      const g = D.P.grex.meta, pl = (g.last && g.last.name) || g.name; for (let i = 0; pl && i < 12; i++) { const r = await V.sb.from('historia_pliki').select('plik').eq('plik', pl).limit(1); if (r.error || r.data.length) break; await V.spij(5000); }
+      const d = new Date(dz * 864e5), p = d.getUTCDate() <= 3 ? 1 : 0, iso = (m, n) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, n)).toISOString().slice(0, 10);
+      const r = await V.sb.rpc('historia_okres', { p_od: iso(-p, 1), p_do: iso(1 - p, 0) }); if (r.error) throw r.error; return r.data;
+    } catch (e) { console.warn('historia do statystyk', e); return null; }
+  }
   const zrodla = async () => { const r = await V.sb.from('dokumenty').select('sciezka,ver').like('sciezka', 'pliki/%'); if (r.error) throw r.error; return ['grex', 'dodatek', 'pamiec'].map(n => (r.data.find(x => x.sciezka === 'pliki/' + n) || {}).ver || '-'); };
   async function licz() {
     await D.ustawZegar(); const dz = Math.floor(D.teraz() / 1440);
@@ -10,11 +18,11 @@
     await D.silnik(); await D.pliki(); if (!D.P.grex) throw new Error('brak GREX-a');
     const z = ['grex', 'dodatek', 'pamiec'].map(n => D.P[n] ? D.P[n].wer : '-');
     // krótka przerwa między dniami, żeby narzędzie się nie zacinało
-    const o = await window.VenPlan.zrob(D, dz, () => V.spij(60)), b64 = V.gz(JSON.stringify(o));
+    const o = await window.VenPlan.zrob(D, dz, () => V.spij(60), await historia(dz)), b64 = V.gz(JSON.stringify(o));
     if (await aktualny(z, dz)) return 'jest';
     const ver = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), N = 180000, n = Math.ceil(b64.length / N);
     for (let i = 0; i < n; i++) await V.db.doc('czesci/plan_' + ver + '_' + i).set({ d: b64.slice(i * N, (i + 1) * N) });
-    await V.db.doc('pliki/plan').set({ ver, parts: n, uploadedAt: Date.now(), meta: { wer: window.VenPlan.WER, zrodla: z, od: dz, do: dz + window.VenPlan.DNI - 1, bajty: b64.length } });
+    await V.db.doc('pliki/plan').set({ ver, parts: n, uploadedAt: Date.now(), meta: { wer: window.VenPlan.WER, stat: window.VenPlan.STAT, zrodla: z, od: dz, do: dz + window.VenPlan.DNI - 1, bajty: b64.length } });
     // kasowane tylko części starsze niż 15 minut: świeże może właśnie zapisywać druga osoba albo czytać mapa
     const c = await V.sb.rpc('czas'); if (!c.error) await V.sb.from('dokumenty').delete().like('sciezka', 'czesci/plan_%').not('sciezka', 'like', 'czesci/plan_' + ver + '_%').lt('kiedy', new Date(Date.parse(c.data) - 9e5).toISOString());
     return 'ok';

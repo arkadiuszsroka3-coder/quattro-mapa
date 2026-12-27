@@ -1,4 +1,4 @@
-// Historia przejazdów do statystyk: po każdym wgraniu GREX-a dni z pliku trafiają do tabeli „historia” (tylko fakty z GREX-a, bez prognoz). Nigdzie nie jest pokazywana.
+// Historia przejazdów do statystyk: po każdym wgraniu GREX-a dni z pliku trafiają do tabeli „historia” (tylko fakty z GREX-a, bez prognoz). Na mapie widać z niej tylko podsumowania (plan.js: miesiac).
 (function () {
   'use strict';
   const V = window.VenBaza, DAY = 864e5, iso = (d) => new Date(d * DAY).toISOString().slice(0, 10);

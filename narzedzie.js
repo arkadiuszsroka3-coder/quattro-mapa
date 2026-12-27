@@ -18,10 +18,11 @@
   const CZEKAJ = 'Nie wyłączaj strony przez 2 minuty. Przygotowuję mapę.';
   // wybrany plik GREX albo Dodatek: komunikat od razu, zanim narzędzie skończy czytać
   function wgrywanie(e) { const f = e.type === 'drop' ? e.dataTransfer && e.dataTransfer.files : /^f-(dane|dod)$/.test(e.target.id || '') ? e.target.files : null; if (!f || ![...f].some(x => /\.xlsx$/i.test(x.name))) return; wgrane = Date.now(); planPokaz = true; info(CZEKAJ, 0, null, true); }
+  const PLAN_STAT = 1;   // ta sama liczba co STAT w plan.js
   function planStan() {
     const g = V.znana('pliki/grex'); if (!g) return null;
     const z = ['grex', 'dodatek', 'pamiec'].map(n => (V.znana('pliki/' + n) || {}).ver || '-').join('|'), p = V.znana('pliki/plan'), m = p && p.dane.meta, d = Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date())) / 864e5;
-    return { kl: z + '|' + d, nowe: !m || m.zrodla.join('|') !== z, dzien: !!m && m.od !== d };
+    return { kl: z + '|' + d, nowe: !m || m.zrodla.join('|') !== z, dzien: !!m && (m.od !== d || m.stat !== PLAN_STAT) };
   }
   function planMapy() {
     // wgranie się nie udało (błąd pliku): komunikat znika

@@ -1,7 +1,7 @@
 // Gotowy plan dla mapy: na 10 dni naprzód, dla każdego automatu przejazdy z trasą i godzinami. Liczy go narzędzie (plan.html w tle), mapa tylko rysuje.
 (function () {
   'use strict';
-  const DAY = 1440, DNI = 10, WER = 1, VM = window.VenMapa;
+  const DAY = 1440, DNI = 10, WER = 1, STAT = 1, VM = window.VenMapa;   // STAT: podnieść, gdy zmieni się liczenie statystyk miesiąca (plan policzy się od nowa)
   // mniej punktów: pomijany jest punkt, jeśli bez niego pociąg w żadnej chwili nie przesunie się o więcej niż tol
   function uprosc(P, tol, stale, czas) {
     const zost = new Uint8Array(P.length); zost[0] = zost[P.length - 1] = 1; for (const i of stale) zost[i] = 1;
@@ -14,11 +14,42 @@
     const I = []; for (let i = 0; i < P.length; i++) if (zost[i]) I.push(i); return I;
   }
   const z1 = (x) => Math.round(x * 10) / 10, z4 = (x) => Math.round(x * 1e4) / 1e4, z7 = (x) => Math.round(x * 1e7) / 1e7;
-  async function zrob(D, dzis, oddech) {
-    const W = window.VenMapaWidok, M = VM.create(D.siec), E = D.E, S = [], Sm = new Map(), R = [], Rm = new Map(), miej = {}, dni = {}, etyk = {}; let exp = null;
+  // GREX miewa sprzeczne wpisy (automat w dwóch miejscach naraz). Z kursów automatu, dzień po dniu, zostają te, które tworzą ciągłą drogę:
+  // przeskok między miastami kosztuje 1,5, pominięcie wpisu 1 – wpis odpada tylko wtedy, gdy bez niego droga się zgadza.
+  const uklady = (n) => { const O = [[]], idz = (l) => { for (let i = 0; i < n; i++) if (l.indexOf(i) < 0) { const q = l.concat(i); O.push(q); idz(q); } }; if (n <= 5) idz([]); else O[0] = Array.from({ length: n }, (x, i) => i); return O; }, UK = {};
+  function droga(dni) {
+    let S = new Map([['', { c: 0, w: null }]]);
+    for (const l of dni) {
+      const N = new Map(), U = UK[l.length] || (UK[l.length] = uklady(l.length)), Q = U.map(u => { let c = l.length - u.length; for (let i = 1; i < u.length; i++) if (l[u[i - 1]].b !== l[u[i]].a) c += 1.5; return { u, c }; });
+      for (const [m, s] of S) for (const q of Q) { const p = q.u.length ? l[q.u[0]] : null, c = s.c + q.c + (p && m && p.a !== m ? 1.5 : 0), k = p ? l[q.u[q.u.length - 1]].b : m, o = N.get(k); if (!o || c < o.c) N.set(k, { c, w: { w: s.w, l: q.u.map(i => l[i]) } }); }
+      S = N;
+    }
+    let b = null; for (const s of S.values()) if (!b || s.c < b.c) b = s; const R = []; for (let w = b.w; w; w = w.w) R.push(...w.l); return R;
+  }
+  // statystyki miesiąca z historii GREX-a: km i pociągi każdego automatu, tylko zakończone dni. Jazd próbnych i napraw nie liczymy (jak w narzędziu).
+  function miesiac(D, M, DB, H) {
+    if (!H || !H.e || !H.e.length) return null; const E = D.E, V = new Map(), od = Math.round(Date.parse(H.od) / 864e5);
+    const pary = (s) => { const m = /^\s*(\d+)(?:\/(\d+))?/.exec(String(s)); if (!m) return []; const o = [m[1]]; if (m[2] && m[2].length < m[1].length) o.push(m[1].slice(0, -m[2].length) + m[2]); return o; };
+    const kurs = H.r.map(([p, nr, z, a, b, tech, miasto]) => {
+      const ca = E.cityOf(E.normSt(a)), cb = E.cityOf(E.normSt(b)), kon = ca + ' ' + cb; if (miasto || ca === cb) return null;
+      const napr = /PR[OÓ]B|JAZDA PR|NAPRAW|REMTRAK|\bR\.\s*OP\b|BIA[ŁL]O[SŚ]LIW/i.test(z) || /idzikowice/.test(kon) || ((tech || !z) && /opole/.test(kon));
+      // ta sama nazwa, inny numer = ten sam pociąg w drugą stronę
+      return { a: ca, b: cb, napr, tech, naz: String(z).replace(/\d+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase() || p, x: { key: p, keys: pary(nr), from: a, to: b, tech: !!tech }, km: {} };
+    });
+    const dlug = (k, day) => {
+      const s = DB.prevLite && day < DB.prevS ? 0 : 1; if (k.km[s] !== undefined) return k.km[s]; const T = VM.trip(M, (s ? DB : DB.prevLite).dod, Object.assign({ day }, k.x)), pa = M.place(k.x.from), pb = M.place(k.x.to), p = pa && pb && M.path([pa, pb], 0);
+      let km = T ? T.p[T.p.length - 1][3] : 0; if (p && (!km || (km > p.km * 1.8 && km > p.km + 100))) km = p.km; return k.km[s] = km;   // trasa okrężna przez błędną listę stacji: bierzemy drogę wprost
+    };
+    for (const [v, i, d] of H.e) if (kurs[i]) { const o = V.get(v) || V.set(v, new Map()).get(v); if (!o.has(d)) o.set(d, []); o.get(d).push(Object.assign({ d: od + d }, kurs[i], { o: kurs[i] })); }
+    const L = [], pom = []; for (const [v, dni] of V) { const l = [...dni].sort((a, b) => a[0] - b[0]).map(q => q[1]), R = droga(l); let km = 0, k = 0; const p = new Set(); for (const r of R) { if (r.napr) continue; km += dlug(r.o, r.d); if (!r.tech) { k++; p.add(r.naz); } } for (const q of l) for (const r of q) if (R.indexOf(r) < 0) pom.push([v, r.d, r.x.key, r.x.from, r.x.to]); L.push([v, Math.round(km), p.size, k]); }
+    const top = (f) => L.filter(q => E.firmOf(q[0]) === f && q[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5); miesiac.pom = pom; miesiac.wsz = L;
+    return { od, do: Math.round(Date.parse(H.do) / 864e5), q: top('Q'), l: top('L') };
+  }
+  async function zrob(D, dzis, oddech, hist) {
+    const W = window.VenMapaWidok, M = VM.create(D.siec), E = D.E, S = [], Sm = new Map(), R = [], Rm = new Map(), miej = {}, dni = {}, etyk = {}; let exp = null, mies = null;
     for (let day = dzis; day < dzis + DNI; day++) {
       if (oddech) await oddech();
-      const DB = D.przelicz(day), dl = { q: E.allQuattroVens(DB), l: E.allLedatelVens(DB) }, akt = []; if (exp === null) exp = DB.exportAbs;
+      const DB = D.przelicz(day), dl = { q: E.allQuattroVens(DB), l: E.allLedatelVens(DB) }, akt = []; if (exp === null) { exp = DB.exportAbs; try { mies = miesiac(D, M, DB, hist); } catch (e) { console.warn('statystyki miesiąca', e); } }
       const dodFor = (x) => DB.prevLite && x.day < DB.prevS ? DB.prevLite.dod : DB.dod;
       const kurs = (x) => {
         const T = VM.trip(M, dodFor(x), x); let s = -1;
@@ -40,7 +71,7 @@
     // lekka sieć do narysowania: te same linie z mniejszą liczbą punktów
     const g = [], b = []; M.ed.forEach((e, i) => { const P = M.pts[i]; (e[3] >= 95 ? g : b).push(uprosc(P, 1.2, [], false).flatMap(q => [z1(P[q][0]), z1(P[q][1])])); });
     const pk = {}; for (const c of new Set(W.MIASTA.concat(Object.values(miej).filter(Boolean)))) { const p = W.punktM(M, c); if (p) pk[c] = [z1(p[0]), z1(p[1])]; }
-    return { wer: WER, exp, dni, R, S, miej, etyk, pk, siec: { g, b, pl: D.siec.pl } };
+    return { wer: WER, exp, mies, dni, R, S, miej, etyk, pk, siec: { g, b, pl: D.siec.pl } };
   }
   // rozpakowanie na mapie: te same nazwy pól, jakich używa rysowanie
   function czytaj(o) {
@@ -53,7 +84,7 @@
       firmOf: (v) => /^F/i.test(String(v)) ? 'L' : 'Q', venLabel: (d, v) => o.etyk[v] || 'VEN ' + v, prettyStation: (s) => s, prettyCity: (s) => o.etyk['#' + s] || s };
     const par = (a) => { const p = []; for (let i = 0; i < a.length; i += 2) p.push([a[i], a[i + 1]]); return p; }, st = {}, nd = []; for (const c in o.pk) { st[c] = nd.length; nd.push(o.pk[c]); }
     const M = { net: { pl: o.siec.pl }, nd, st, ed: o.siec.g.map(() => [0, 0, 0, 100]).concat(o.siec.b.map(() => [0, 0, 0, 0])), pts: o.siec.g.concat(o.siec.b).map(par), gotowe: true };
-    return { E, M, miejsce: (n) => o.miej[n] || null, dzien: (d) => { if (d !== ost) { ost = d; S = []; R = []; } const x = o.dni[d]; return x && { n: x.n, akt: x.akt.map(a => ({ v: a[0], r: null, tl: a[1].map(kurs) })) }; }, exp: o.exp };
+    return { E, M, miejsce: (n) => o.miej[n] || null, dzien: (d) => { if (d !== ost) { ost = d; S = []; R = []; } const x = o.dni[d]; return x && { n: x.n, akt: x.akt.map(a => ({ v: a[0], r: null, tl: a[1].map(kurs) })) }; }, exp: o.exp, mies: o.mies || null };
   }
-  window.VenPlan = { zrob, czytaj, WER, DNI };
+  window.VenPlan = { zrob, czytaj, WER, DNI, STAT, _mies: miesiac };
 })();

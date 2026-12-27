@@ -414,6 +414,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     const T = x.T; let c = dlug.get(T); if (!c) { c = [0]; for (let i = 1; i < T.p.length; i++) c.push(c[i - 1] + Math.hypot(T.p[i][0] - T.p[i - 1][0], T.p[i][1] - T.p[i - 1][1]) / PTKM); dlug.set(T, c); }
     if (min >= x.arrAbs - x.depAbs) return c[c.length - 1]; if (min <= 0) return 0; const p = VM.posAt(T, x.B, min); return c[p.i] + Math.hypot(p.x - T.p[p.i][0], p.y - T.p[p.i][1]) / PTKM;
   }
+  const odm = (n, a, b, c) => n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c;
   function statLicz(D, now) {
     const L = [], d0 = D.day * 1440, d1 = d0 + 1440, poc = new Map(), ruch = new Array(24).fill(0), noc = new Map(); const rek = [], stac = new Map(); let km = 0, kmD = 0;
     for (const a of D.akt) {
@@ -439,6 +440,11 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     const lista5 = (l) => l.slice(0, 5).map(q => '<div><span>' + q[0] + '</span><u><i style="width:' + (100 * q[1] / l[0][1]).toFixed(1) + '%"></i></u><b>' + okr(q[1]) + '</b></div>').join('');
     if (kmD) L.push(['Dziś przejechane razem', '<b>' + okr(km) + '</b> km', 'wszystkie automaty, do północy ok. ' + okr(kmD) + ' km']);
     rek.sort((a, b) => b[1] - a[1]); if (rek.length) L.push(['Najwięcej km dziś, od północy do teraz', lista5(rek), '', 'l']);
+    const ms = H.plan.mies, MC = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+    if (ms) {
+      const t3 = (D.f === 'q' ? ms.q : D.f === 'l' ? ms.l : ms.q.concat(ms.l)).slice().sort((a, b) => b[1] - a[1]).slice(0, 3), od = H.E.dayLabel(ms.od).split('.'), dw = H.E.dayLabel(ms.do).split('.');
+      if (t3.length) L.push(['Top 3 ' + MC[dw[1] - 1] + ': najwięcej km (' + (od[1] === dw[1] ? +od[0] : +od[0] + '.' + od[1]) + '–' + +dw[0] + '.' + dw[1] + ')', t3.map(q => '<div><span>' + esc(venT([q[0]])) + '</span><p><u><i style="width:' + (100 * q[1] / t3[0][1]).toFixed(1) + '%"></i></u><small>na ' + q[2] + (q[2] === 1 ? ' pociągu' : ' pociągach') + ', ' + q[3] + ' ' + odm(q[3], 'kurs', 'kursy', 'kursów') + '</small></p><b>' + okr(q[1]) + ' km</b></div>').join(''), '', 'l t3']);
+    }
     // ta sama nazwa, inny numer = ten sam pociąg w drugą stronę: na liście raz, z dłuższą trasą
     const poc1 = (x) => nazwaP(x).toLowerCase() || num(x), byly = new Set(), tr = P.filter(o => o.km).sort((a, b) => b.km - a.km).filter(o => { const k = poc1(o.x); if (byly.has(k)) return false; byly.add(k); return true; }); if (tr.length) L.push(['Najdłuższe trasy dziś (km)', lista5(tr.map(o => [esc(num(o.x)), o.km])), esc(H.E.prettyCity(tr[0].x.from)) + ' ↔ ' + esc(H.E.prettyCity(tr[0].x.to)) + ', ' + esc(venT(tr[0].v)) + ', ' + czas(tr[0].x.arrAbs - tr[0].x.depAbs), 'l']);
     if (P.length) L.push(['Pociągi z automatem dziś', '<b>' + new Set(P.map(o => poc1(o.x))).size + '</b>', 'kursów w obie strony ' + P.length + ': dojechało ' + dojech + ' · jedzie ' + jedzie + ' · wyjedzie ' + (P.length - dojech - jedzie)]);
