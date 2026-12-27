@@ -84,7 +84,7 @@
   const WYL = [['out2', 'Wyloguj', 'Wyloguj']];
   function szkielet() {
     box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g></svg><svg class="mp-svg gora" aria-hidden="true"><g class="ov"></g></svg></div>' +
-      '<aside class="mp-side"><div class="mp-clock"><b><u></u><s></s></b><span></span></div><div class="mp-count"></div><div class="mp-pole"><section class="mp-ogl" aria-label="Ogłoszenia" aria-live="polite"></section><section class="mp-card hidden" aria-label="Wybrany pociąg albo miasto"></section></div><section class="mp-stat" aria-label="Statystyki"></section>' +
+      '<aside class="mp-side"><div class="mp-clock"><b><u></u><s></s></b><span></span></div><div class="mp-count"></div><p class="mp-stary" role="status" hidden></p><div class="mp-pole"><section class="mp-ogl" aria-label="Ogłoszenia" aria-live="polite"></section><section class="mp-card hidden" aria-label="Wybrany pociąg albo miasto"></section></div><section class="mp-stat" aria-label="Statystyki"></section>' +
       '<div class="mp-menu"><div class="rz">' + PRZ([['f-q', 'Q', 'Tylko Quattro'], ['f-l', 'L', 'Tylko Ledatel'], ['f-ql', 'Q+L', 'Quattro i Ledatel'], ['in', '+', 'Przybliż'], ['out', '−', 'Oddal'], ['fit', 'Polska', 'Cała Polska'], ['sm', 'A−', 'Mniejsze napisy'], ['lg', 'A+', 'Większe napisy']]) +
       '</div><div class="rz zr">' + PRZ([['r-jazz', 'Jazz', 'Radio RMF Smooth jazz'], ['r-zet', 'ZET', 'Radio ZET'], ['r-maxx', 'MAXX', 'Radio RMF MAXX'], ['r-pol', 'Polskie', 'Radio RMF Polskie przeboje'], ['r-vox', 'VOX', 'Radio VOX FM'], ['r-rap', 'Rap', 'Radio RMF Hip hop']]) +
       '</div><div class="rz r3">' + PRZ([['muz', '♪ Muzyka', 'Włącz albo wyłącz muzykę'], ['cis', '♪−', 'Muzyka ciszej'], ['glo', '♪+', 'Muzyka głośniej']]) +
@@ -402,6 +402,12 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     a.style.fontSize = Math.floor(Math.min(W / (sz('00:00', 700) + sz('00', 700) * .42 + .08) * .96, Hs * .2)) + 'px'; b.style.fontSize = Math.floor(Math.min(W / sz(d, 600) * .99, Hs * .05)) + 'px';
     for (const x of c.children) if (x.scrollWidth > x.clientWidth) x.style.fontSize = Math.floor(parseFloat(x.style.fontSize) * x.clientWidth / x.scrollWidth * .98) + 'px';
   }
+  // GREX starszy niż 36 godzin: żółty pasek w panelu (nie na mapie), znika sam po wgraniu nowego
+  const STARY = 36 * 60;
+  function stary(now) {
+    const p = $('.mp-stary'), e = H.state.DB && H.state.DB.exportAbs, m = e === null || e === undefined ? 0 : now - e, t = m >= STARY ? 'GREX sprzed ' + (m < 2880 ? (m < 2520 || m >= 2700 ? Math.floor(m / 60) + ' godzin' : Math.floor(m / 60) + ' godziny') : Math.floor(m / 1440) + ' dni') + ' – wgraj nowy' : '';
+    if (p.textContent !== t) { p.textContent = t; p.hidden = !t; }
+  }
   // co sekundę zmieniają się tylko cyfry sekund; reszta panelu raz na minutę
   function sekundy() {
     if (!H || !el || !el.isConnected || H.state.tab !== 'mapa' || document.hidden) return; const n = nowAbs() + 1e-6, m = Math.floor(n), t = String(Math.floor((n - m) * 60)).padStart(2, '0'), x = $('.mp-clock s');
@@ -493,7 +499,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   }
   let bokKey = '';
   function bok(st, now, full) {
-    bokZegar(now);
+    bokZegar(now); stary(now);
     const D = st.D, a = D.akt.length, n = D.all, aL = D.akt.filter(q => H.E.firmOf(q.v) === 'L').length, key = [D.f, a, n, st.nj, st.ns, Math.floor(now), st.D.DB.exportAbs, tv].join();
     if (key === bokKey && !full) return; bokKey = key;
     $('.mp-count').innerHTML = '<div class="wi"><p><b>' + a + '</b> z ' + n + ' ' + (D.f === 'q' ? 'aktywne' : D.f === 'l' ? 'Ledatel' : 'Q+L') + '</p><dl><div><dt>jedzie</dt><dd class="a">' + st.nj + '</dd></div><div><dt>stoi</dt><dd class="b">' + st.ns + '</dd></div><div><dt>nieaktywne</dt><dd class="c">' + (n - a) + '</dd></div></dl></div>' + (D.f === 'ql' ? '<p class="ql">Quattro <b>' + (a - aL) + '</b> z ' + (n - D.allL) + ' &nbsp; Ledatel <b>' + aL + '</b> z ' + D.allL + '</p>' : '') + '<div class="bar"><i style="width:' + (100 * st.nj / n).toFixed(1) + '%"></i><i class="b" style="width:' + (100 * st.ns / n).toFixed(1) + '%"></i></div>';

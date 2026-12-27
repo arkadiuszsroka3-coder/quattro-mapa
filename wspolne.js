@@ -68,8 +68,11 @@
   });
   V.db = { doc: docRef, collection: (c) => colRef(c, {}) };
   // cały wspólny plik (GREX, Dodatek B, pamięć nauki) złożony z części
-  V.plik = async (p) => { const kind = { dodatek: 'dod', grex: 'dane', pamiec: 'pamiec', plan: 'plan' }[idOf(p)], s = await docRef(p).get(); if (!s.exists) return null; const d = s.data(); let b = '';
+  V.plik = async (p) => { const kind = { dodatek: 'dod', dodatek_a: 'doda', grex: 'dane', pamiec: 'pamiec', plan: 'plan' }[idOf(p)], s = await docRef(p).get(); if (!s.exists) return null; const d = s.data(); let b = '';
     for (let i = 0; i < d.parts; i++) { const c = await docRef('czesci/' + kind + '_' + d.ver + '_' + i).get(); if (!c.exists) throw new Error('Plik właśnie się zmienia'); b += c.data().d; } return { ver: d.ver, meta: d.meta || {}, uploadedAt: d.uploadedAt, json: V.ungz(b) }; };
+
+  // z czego policzony jest plan mapy: GREX, Dodatek B, pamięć i (gdy jest wgrany) Dodatek A; w = nazwa → wersja
+  V.zrodla = (w) => ['grex', 'dodatek', 'pamiec'].map(n => w[n] || '-').concat(w.dodatek_a ? [w.dodatek_a] : []);
 
   // ---------- ekrany i logowanie ----------
   V.ekran = (n) => { for (const x of ['log', 'info', 'mapa', 'start']) if ($(x)) $(x).hidden = x !== n; };

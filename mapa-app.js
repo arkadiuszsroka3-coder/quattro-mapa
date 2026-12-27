@@ -19,7 +19,7 @@
     const x = window.VenPlan.czytaj(o); planW = wers.plan; planM = p.meta; host.plan = x; host.E = x.E; host.state.DB = { exportAbs: x.exp }; return 'nowy';
   }
   // plan z poprzedniego GREX-a: po 3 minutach czekania na nowy mapa liczy sama
-  function zaStary() { const z = ['grex', 'dodatek', 'pamiec'].map(n => wers[n] || '-').join(); if (z === planM.zrodla.join()) { starszy = 0; return false; } if (!starszy) starszy = Date.now(); return Date.now() - starszy > 18e4; }
+  function zaStary() { const z = V.zrodla(wers).join(); if (z === planM.zrodla.join()) { starszy = 0; return false; } if (!starszy) starszy = Date.now(); return Date.now() - starszy > 18e4; }
   async function sam() { if (!D.E) await D.silnik(); const zm = await D.pliki(); if (!D.P.grex) throw new Error('Nie ma jeszcze wgranego GREX-a.'); if (!zm && !host.plan && D.dzien === dzis()) return false; host.plan = null; planW = null; host.E = D.E; host.siec = D.siec; host.state.DB = D.przelicz(dzis()); return true; }
   async function dane() { await wersje(); const p = await wezPlan(); if (p && !zaStary()) return p === 'nowy'; return sam(); }
   async function pokaz() { V.ekran('mapa'); await window.VenMapaWidok.render(host, $('mapa')); }

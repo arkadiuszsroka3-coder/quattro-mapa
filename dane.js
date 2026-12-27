@@ -15,11 +15,11 @@
   D.pliki = async () => {
     // jedno małe zapytanie o wersje; same pliki pobierane tylko wtedy, gdy ktoś coś wgrał
     const P = D.P, r = await V.sb.from('dokumenty').select('sciezka,ver').like('sciezka', 'pliki/%'); if (r.error) throw r.error;
-    let zm = false; for (const x of r.data) { const n = x.sciezka.slice(6); if (['dodatek', 'grex', 'pamiec'].indexOf(n) < 0 || (P[n] && P[n].wer === x.ver)) continue; const p = await V.plik(x.sciezka); if (!p) continue; p.wer = x.ver; if (n === 'dodatek') { P.dod = JSON.parse(p.json); D.E.healDodatek(P.dod); } P[n] = p; zm = true; } return zm;
+    let zm = false; for (const x of r.data) { const n = x.sciezka.slice(6); if (['dodatek', 'dodatek_a', 'grex', 'pamiec'].indexOf(n) < 0 || (P[n] && P[n].wer === x.ver)) continue; const p = await V.plik(x.sciezka); if (!p) continue; p.wer = x.ver; if (n === 'dodatek') { P.dod = JSON.parse(p.json); D.E.healDodatek(P.dod); } else if (n === 'dodatek_a') P.dodA = JSON.parse(p.json); P[n] = p; zm = true; } return zm;
   };
   // wybór Dodatku i przeliczenie jak w narzędziu (pickDods, rebuild)
   D.przelicz = (day) => {
-    const P = D.P, E = D.E, m = new Map(); for (const c of wbud.dod.map(d => ({ d, ts: wbud.ts })).concat(P.dod ? [{ d: P.dod, ts: P.dodatek.uploadedAt || 0 }] : [])) { c.s = E.dodatekStart(c.d); const x = m.get(c.s); if (!x || c.ts > x.ts) m.set(c.s, c); }
+    const P = D.P, E = D.E, m = new Map(); for (const c of wbud.dod.map(d => ({ d, ts: wbud.ts })).concat(P.dod ? [{ d: P.dod, ts: P.dodatek.uploadedAt || 0 }] : [])) { if (P.dodA && E.zDodatkiemA) c.d = E.zDodatkiemA(c.d, P.dodA); c.s = E.dodatekStart(c.d); const x = m.get(c.s); if (!x || c.ts > x.ts) m.set(c.s, c); }
     let cur = null, prev = null, next = null; for (const c of [...m.values()].sort((a, b) => (a.s === null ? -1 : a.s) - (b.s === null ? -1 : b.s))) { if (c.s === null || c.s <= day) { prev = cur; cur = c; } else if (!next) next = c; } if (!cur) { cur = next; next = null; }
     const memo = P.pamiec ? JSON.parse(P.pamiec.json) : null, g = P.grex.meta, nm = g.exportName || (g.last && g.last.name) || g.name, runs = () => JSON.parse(P.grex.json), dop = (B) => { B.memo = memo; if (nm) E.setExportFromName(B, nm); return B; }, wy = (S) => wbud.wyt && wbud.wyt.S === S ? wbud.wyt : null;
     const DB = dop(E.prepare(cur.d, runs(), prev && cur.s !== null ? { prevDod: prev.d, prevS: cur.s } : null));

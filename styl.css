@@ -93,6 +93,7 @@ input:focus-visible, button:focus-visible, .pl:focus-within { outline: 4px solid
 /* pasek czasu do następnej statystyki: rośnie od lewej przez 6 s, płynnie (ok. 4% rdzenia); dwie takie same animacje na zmianę, żeby zaczynała od początku */
 .mp-stat::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #3d8f9b; transform-origin: 0 50%; } .mp-stat.o1::after { animation: odl1 6s linear forwards; } .mp-stat.o2::after { animation: odl2 6s linear forwards; } @keyframes odl1 { from { transform: scaleX(0); } } @keyframes odl2 { from { transform: scaleX(0); } }
 .mp-stat .kr { flex: none; display: flex; justify-content: center; gap: 5px; } .mp-stat .kr i { width: 5px; height: 5px; border-radius: 50%; background: #35565d; } .mp-stat .kr i.t { background: var(--mi); }
+.mp-stary { margin: 0; padding: 5px 12px; border-radius: 6px; background: #ffd23f; color: #1c1600; font-weight: 700; font-size: 15px; line-height: 1.25; text-align: center; } .mp-stary[hidden] { display: none; } @media (min-width: 1500px) { .mp-stary { font-size: 19px; } } @media (max-height: 620px) and (min-width: 761px) { .mp-stary { font-size: 12px; padding: 2px 8px; } }
 /* pojedyncza duża liczba: wszystko na środku */
 .mp-stat.sr { text-align: center; } .mp-stat.sr .g { font-size: clamp(16px, min(24cqh, 9cqw), 64px); } .mp-stat.sr p { text-wrap: balance; }
 /* ile wierszy listy się mieści: na telewizorze 8, na laptopie 6; w niskim oknie dwie kolumny bez pasków */

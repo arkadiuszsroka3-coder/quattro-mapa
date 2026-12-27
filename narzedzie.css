@@ -93,6 +93,7 @@ p.empty { margin: 10px 0 0; }
 .file .datainfo:empty { display: none; }
 .datainfo { font-weight: 600; }
 .file small { color: var(--muted); font-size: 12px; }
+.file small .dodA { display: block; margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); } .file small .dab { display: inline-block; min-width: 17px; margin-right: 3px; border-radius: 4px; background: var(--btn); text-align: center; font-weight: 700; }
 .file small .pl { display: block; margin-top: 2px; font-style: normal; font-size: 11px; opacity: .85; overflow-wrap: anywhere; }
 
 /* ---------- panel: ogłoszenia ---------- */

@@ -21,7 +21,7 @@
   const PLAN_STAT = 1;   // ta sama liczba co STAT w plan.js
   function planStan() {
     const g = V.znana('pliki/grex'); if (!g) return null;
-    const z = ['grex', 'dodatek', 'pamiec'].map(n => (V.znana('pliki/' + n) || {}).ver || '-').join('|'), p = V.znana('pliki/plan'), m = p && p.dane.meta, d = Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date())) / 864e5;
+    const w = {}; for (const n of ['grex', 'dodatek', 'pamiec', 'dodatek_a']) w[n] = (V.znana('pliki/' + n) || {}).ver; const z = V.zrodla(w).join('|'), p = V.znana('pliki/plan'), m = p && p.dane.meta, d = Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date())) / 864e5;
     return { kl: z + '|' + d, nowe: !m || m.zrodla.join('|') !== z, dzien: !!m && (m.od !== d || m.stat !== PLAN_STAT) };
   }
   function planMapy() {

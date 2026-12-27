@@ -11,12 +11,12 @@
       const r = await V.sb.rpc('historia_okres', { p_od: iso(-p, 1), p_do: iso(1 - p, 0) }); if (r.error) throw r.error; return r.data;
     } catch (e) { console.warn('historia do statystyk', e); return null; }
   }
-  const zrodla = async () => { const r = await V.sb.from('dokumenty').select('sciezka,ver').like('sciezka', 'pliki/%'); if (r.error) throw r.error; return ['grex', 'dodatek', 'pamiec'].map(n => (r.data.find(x => x.sciezka === 'pliki/' + n) || {}).ver || '-'); };
+  const zrodla = async () => { const r = await V.sb.from('dokumenty').select('sciezka,ver').like('sciezka', 'pliki/%'); if (r.error) throw r.error; const w = {}; for (const x of r.data) w[x.sciezka.slice(6)] = x.ver; return V.zrodla(w); };
   async function licz() {
     await D.ustawZegar(); const dz = Math.floor(D.teraz() / 1440);
     if (await aktualny(await zrodla(), dz)) return 'jest';   // ktoś inny już policzył
     await D.silnik(); await D.pliki(); if (!D.P.grex) throw new Error('brak GREX-a');
-    const z = ['grex', 'dodatek', 'pamiec'].map(n => D.P[n] ? D.P[n].wer : '-');
+    const w = {}; for (const n of ['grex', 'dodatek', 'pamiec', 'dodatek_a']) w[n] = D.P[n] && D.P[n].wer; const z = V.zrodla(w);
     // krótka przerwa między dniami, żeby narzędzie się nie zacinało
     const o = await window.VenPlan.zrob(D, dz, () => V.spij(60), await historia(dz)), b64 = V.gz(JSON.stringify(o));
     if (await aktualny(z, dz)) return 'jest';
