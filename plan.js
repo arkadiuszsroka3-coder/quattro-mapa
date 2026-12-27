@@ -1,7 +1,7 @@
 // Gotowy plan dla mapy: na 10 dni naprzód, dla każdego automatu przejazdy z trasą i godzinami. Liczy go narzędzie (plan.html w tle), mapa tylko rysuje.
 (function () {
   'use strict';
-  const DAY = 1440, DNI = 10, WER = 1, STAT = 1, VM = window.VenMapa;   // STAT: podnieść, gdy zmieni się liczenie statystyk miesiąca (plan policzy się od nowa)
+  const DAY = 1440, DNI = 10, WER = 1, STAT = 2, VM = window.VenMapa;   // STAT: podnieść, gdy zmieni się liczenie statystyk miesiąca (plan policzy się od nowa)
   // mniej punktów: pomijany jest punkt, jeśli bez niego pociąg w żadnej chwili nie przesunie się o więcej niż tol
   function uprosc(P, tol, stale, czas) {
     const zost = new Uint8Array(P.length); zost[0] = zost[P.length - 1] = 1; for (const i of stale) zost[i] = 1;
@@ -26,6 +26,21 @@
     }
     let b = null; for (const s of S.values()) if (!b || s.c < b.c) b = s; const R = []; for (let w = b.w; w; w = w.w) R.push(...w.l); return R;
   }
+  // same podsumowania do losowanych ciekawostek na mapie (kostka); par [Quattro, Ledatel] nie trzeba liczyć osobno dla Q, L i Q+L. C: [VEN, dzień, km, pociąg albo null (techniczny), skąd, dokąd]
+  function ciekawe(C, L, firma) {
+    const f = (v) => firma(v) === 'L' ? 1 : 0, W = new Map(), mi = new Map(), po = new Map(), tr = new Map(), dn = new Map(), vd = new Map(), zla = new Set(), ost = new Map(), dod = (m, k, i, n) => { const o = m.get(k) || [0, 0]; o[i] += n; m.set(k, o); };
+    for (const [v, d, km, naz, a, b] of C) {
+      if (ost.has(v) && ost.get(v) !== a) zla.add(v + '|' + d); ost.set(v, b);   // przeskok we wpisach GREX-a: taki dzień nie liczy się do rekordu
+      const i = f(v), w = W.get(v) || W.set(v, { m: new Set(), n: new Map() }).get(v); dod(dn, d, i, km); vd.set(v + '|' + d, (vd.get(v + '|' + d) || 0) + km); w.m.add(a); w.m.add(b); if (naz === null) continue;
+      dod(mi, b, i, 1); if (a !== b) dod(tr, [a, b].sort((p, q) => p.localeCompare(q, 'pl')).join('|'), i, 1); if (naz) { w.n.set(naz, (w.n.get(naz) || 0) + 1); const o = po.get(naz) || [new Set(), new Set()]; o[i].add(v); po.set(naz, o); }
+    }
+    const naj = (l) => { const S = new Set(); for (const g of [(q) => q[1], (q) => q[2], (q) => q[1] + q[2]]) l.slice().sort((a, b) => g(b) - g(a)).slice(0, 10).forEach(q => S.add(q)); return [...S]; }, par = (m) => [...m].map(([k, o]) => [k, o[0], o[1]]);
+    const VD = [...vd].filter(q => !zla.has(q[0])).map(([k, km]) => { const [v, d] = k.split('|'); return [v, +d, Math.round(km)]; }).sort((a, b) => b[2] - a[2]).filter((q, i, l) => l.findIndex(z => z[0] === q[0]) === i);   // jeden, najlepszy dzień każdego automatu
+    return {
+      w: L.filter(q => W.has(q[0])).map(([v, km, p, k]) => { const w = W.get(v), t = [...w.n].sort((a, b) => b[1] - a[1])[0] || ['', 0]; return [v, km, p, k, w.m.size, t[0], t[1]]; }),   // VEN, km, pociągi, kursy, miasta, najczęstszy pociąg i ile razy
+      c: par(mi), t: naj([...po].map(([k, o]) => [k, o[0].size, o[1].size])), s: naj(par(tr)), d: par(dn).map(q => [q[0], Math.round(q[1]), Math.round(q[2])]).sort((a, b) => a[0] - b[0]), r: [0, 1].flatMap(i => VD.filter(q => f(q[0]) === i).slice(0, 8)),
+    };
+  }
   // statystyki miesiąca z historii GREX-a: km i pociągi każdego automatu, tylko zakończone dni. Jazd próbnych i napraw nie liczymy (jak w narzędziu).
   function miesiac(D, M, DB, H) {
     if (!H || !H.e || !H.e.length) return null; const E = D.E, V = new Map(), od = Math.round(Date.parse(H.od) / 864e5);
@@ -41,9 +56,10 @@
       let km = T ? T.p[T.p.length - 1][3] : 0; if (p && (!km || (km > p.km * 1.8 && km > p.km + 100))) km = p.km; return k.km[s] = km;   // trasa okrężna przez błędną listę stacji: bierzemy drogę wprost
     };
     for (const [v, i, d] of H.e) if (kurs[i]) { const o = V.get(v) || V.set(v, new Map()).get(v); if (!o.has(d)) o.set(d, []); o.get(d).push(Object.assign({ d: od + d }, kurs[i], { o: kurs[i] })); }
-    const L = [], pom = []; for (const [v, dni] of V) { const l = [...dni].sort((a, b) => a[0] - b[0]).map(q => q[1]), R = droga(l); let km = 0, k = 0; const p = new Set(); for (const r of R) { if (r.napr) continue; km += dlug(r.o, r.d); if (!r.tech) { k++; p.add(r.naz); } } for (const q of l) for (const r of q) if (R.indexOf(r) < 0) pom.push([v, r.d, r.x.key, r.x.from, r.x.to]); L.push([v, Math.round(km), p.size, k]); }
+    const mia = (s) => { if (!(s in MI)) { const p = M.place(s); MI[s] = (p && VM.city(p)) || E.prettyCity(s); } return MI[s]; }, MI = {}, C = [];
+    const L = [], pom = []; for (const [v, dni] of V) { const l = [...dni].sort((a, b) => a[0] - b[0]).map(q => q[1]), R = droga(l); let km = 0, k = 0; const p = new Set(); for (const r of R) { if (r.napr) continue; const ile = dlug(r.o, r.d); km += ile; C.push([v, r.d, ile, r.tech ? null : r.naz === r.x.key ? '' : r.naz, mia(r.x.from), mia(r.x.to)]); if (!r.tech) { k++; p.add(r.naz); } } for (const q of l) for (const r of q) if (R.indexOf(r) < 0) pom.push([v, r.d, r.x.key, r.x.from, r.x.to]); L.push([v, Math.round(km), p.size, k]); }
     const top = (f) => L.filter(q => E.firmOf(q[0]) === f && q[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5); miesiac.pom = pom; miesiac.wsz = L;
-    return { od, do: Math.round(Date.parse(H.do) / 864e5), q: top('Q'), l: top('L') };
+    return { od, do: Math.round(Date.parse(H.do) / 864e5), q: top('Q'), l: top('L'), x: ciekawe(C, L, E.firmOf) };
   }
   async function zrob(D, dzis, oddech, hist) {
     const W = window.VenMapaWidok, M = VM.create(D.siec), E = D.E, S = [], Sm = new Map(), R = [], Rm = new Map(), miej = {}, dni = {}, etyk = {}; let exp = null, mies = null;

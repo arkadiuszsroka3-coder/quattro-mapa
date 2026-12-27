@@ -84,7 +84,7 @@
   const WYL = [['out2', 'Wyloguj', 'Wyloguj']];
   function szkielet() {
     box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g></svg><svg class="mp-svg gora" aria-hidden="true"><g class="ov"></g></svg></div>' +
-      '<aside class="mp-side"><div class="mp-clock"><b><u></u><s></s></b><span></span></div><div class="mp-count"></div><p class="mp-stary" role="status" hidden></p><div class="mp-pole"><section class="mp-ogl" aria-label="Ogłoszenia" aria-live="polite"></section><section class="mp-card hidden" aria-label="Wybrany pociąg albo miasto"></section></div><section class="mp-stat" aria-label="Statystyki"></section>' +
+      '<aside class="mp-side"><div class="mp-clock"><b><u></u><s></s></b><span></span></div><div class="mp-count"></div><p class="mp-stary" role="status" hidden></p><div class="mp-pole"><section class="mp-ogl" aria-label="Ogłoszenia" aria-live="polite"></section><section class="mp-card hidden" aria-label="Wybrany pociąg albo miasto"></section></div><section class="mp-stat" aria-label="Statystyki"><div class="tr1"></div><button type="button" class="los" data-m="los" aria-label="Wylosuj ciekawostkę">' + kostka(5) + '</button></section>' +
       '<div class="mp-menu"><div class="rz">' + PRZ([['f-q', 'Q', 'Tylko Quattro'], ['f-l', 'L', 'Tylko Ledatel'], ['f-ql', 'Q+L', 'Quattro i Ledatel'], ['in', '+', 'Przybliż'], ['out', '−', 'Oddal'], ['fit', 'Polska', 'Cała Polska'], ['sm', 'A−', 'Mniejsze napisy'], ['lg', 'A+', 'Większe napisy']]) +
       '</div><div class="rz zr">' + PRZ([['r-jazz', 'Jazz', 'Radio RMF Smooth jazz'], ['r-zet', 'ZET', 'Radio ZET'], ['r-maxx', 'MAXX', 'Radio RMF MAXX'], ['r-pol', 'Polskie', 'Radio RMF Polskie przeboje'], ['r-vox', 'VOX', 'Radio VOX FM'], ['r-rap', 'Rap', 'Radio RMF Hip hop']]) +
       '</div><div class="rz r3">' + PRZ([['muz', '♪ Muzyka', 'Włącz albo wyłącz muzykę'], ['cis', '♪−', 'Muzyka ciszej'], ['glo', '♪+', 'Muzyka głośniej']]) +
@@ -100,7 +100,7 @@
     gesty($('.mp-map'));
     $('.ov').addEventListener('click', e => { const t = e.target.closest('[data-id]'); if (t && !ruch.moved) wybierz(t.dataset.id); });
     $('.mp-card').addEventListener('click', e => { if (e.target.closest('[data-x]')) { sel = null; rysuj(true); return; }  });
-    $('.mp-stat').addEventListener('click', () => { statI++; odlicz(); statPokaz(); });
+    $('.mp-stat').addEventListener('click', (e) => { if (e.target.closest('[data-m]')) return; losO = null; statI++; odlicz(); statPokaz(); });
     sizeKey = ''; zegKl = ''; oglMin = ''; sekM = -1; statHtml = '';
   }
   // Przyciski: pilot telewizora potrafi zgubić zwykłe „kliknięcie”, więc na dużym ekranie działa już samo naciśnięcie,
@@ -134,7 +134,7 @@
     const b = $('[data-m="' + m + '"]'); b.classList.add('wc'); setTimeout(() => b.classList.remove('wc'), 220);
     if (m === 'in') zoom(1.1, undefined, undefined, false, true); else if (m === 'out') zoom(1 / 1.1, undefined, undefined, false, true); else if (m === 'fit') { view = { k: 1, x: 0, y: 0 }; potem(); }
     else if (m === 'sm' || m === 'lg') { scale = Math.min(2, Math.max(.6, scale * (m === 'lg' ? 1.04 : 1 / 1.04))); H.ls('mapa-napisy', String(scale)); potem(); }
-    else if (m.slice(0, 2) === 'f-') { firma = m.slice(2); H.ls('firma', firma); sel = null; last = null; firmy(); potem(); } else if (m === 'tv') pelny(); else if (m === 'noc') { H.ls('noc', H.ls('noc') === '1' ? '0' : '1'); cisza(nowAbs()); } else if (m === 'mowa') window.VenGlos.przelacz(ogl[ogl.length - 1]); else if (m === 'mci' || m === 'mgl') window.VenGlos.glosnosc(m === 'mgl' ? .1 : -.1, ogl[ogl.length - 1]); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m.slice(0, 2) === 'r-') window.VenMuzyka.wybierz(m.slice(2)); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') { const w = $('[data-m="out2"]'); if (w.dataset.pewne) H.wyloguj(); else { w.dataset.pewne = '1'; w.textContent = 'Na pewno?'; setTimeout(() => { delete w.dataset.pewne; w.textContent = 'Wyloguj'; }, 5000); } }
+    else if (m.slice(0, 2) === 'f-') { firma = m.slice(2); H.ls('firma', firma); sel = null; last = null; firmy(); potem(); } else if (m === 'tv') pelny(); else if (m === 'noc') { H.ls('noc', H.ls('noc') === '1' ? '0' : '1'); cisza(nowAbs()); } else if (m === 'los') losuj(); else if (m === 'mowa') window.VenGlos.przelacz(ogl[ogl.length - 1]); else if (m === 'mci' || m === 'mgl') window.VenGlos.glosnosc(m === 'mgl' ? .1 : -.1, ogl[ogl.length - 1]); else if (m === 'muz') window.VenMuzyka.przelacz(); else if (m.slice(0, 2) === 'r-') window.VenMuzyka.wybierz(m.slice(2)); else if (m === 'cis' || m === 'glo') window.VenMuzyka.glosnosc(m === 'glo' ? .1 : -.1); else if (m === 'grex') H.wgraj(); else if (m === 'out2') { const w = $('[data-m="out2"]'); if (w.dataset.pewne) H.wyloguj(); else { w.dataset.pewne = '1'; w.textContent = 'Na pewno?'; setTimeout(() => { delete w.dataset.pewne; w.textContent = 'Wyloguj'; }, 5000); } }
   }
   function firmy() { for (const f in FIRMY) $('[data-m="f-' + f + '"]').setAttribute('aria-pressed', String(f === jakie())); }
   // Cisza nocna (na każdym koncie, zapamiętana na danym urządzeniu): przycisk włącza tryb, w którym od 22:00 do 6:00 nie ma głosu ani muzyki. Mapa i napisy działają dalej.
@@ -412,7 +412,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   function sekundy() {
     if (!H || !el || !el.isConnected || H.state.tab !== 'mapa' || document.hidden) return; const n = nowAbs() + 1e-6, m = Math.floor(n), t = String(Math.floor((n - m) * 60)).padStart(2, '0'), x = $('.mp-clock s');
     if (m !== sekM) { sekM = m; bokZegar(n); } if (x.textContent !== t) x.textContent = t;
-    if (Date.now() - statT >= 6000) { odlicz(); statI++; statPokaz(); }
+    if (Date.now() - statT >= 6000) { odlicz(); if (losO) losO = null; else statI++; statPokaz(); }   // po wylosowanej wracają zwykłe statystyki
   }
 
   // ---------- statystyki: liczone z planu raz na minutę, pokazywane po kolei ----------
@@ -426,6 +426,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     if (min >= x.arrAbs - x.depAbs) return c[c.length - 1]; if (min <= 0) return 0; const p = VM.posAt(T, x.B, min); return c[p.i] + Math.hypot(p.x - T.p[p.i][0], p.y - T.p[p.i][1]) / PTKM;
   }
   const odm = (n, a, b, c) => n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c;
+  const MC = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
   function statLicz(D, now) {
     const L = [], d0 = D.day * 1440, d1 = d0 + 1440, poc = new Map(), ruch = new Array(24).fill(0); const rek = [], stac = new Map(); let km = 0, kmD = 0;
     for (const a of D.akt) {
@@ -448,7 +449,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     const lista = (l, n) => l.slice(0, n).map(q => '<div><span>' + q[0] + '</span><u><i style="width:' + (100 * q[1] / l[0][1]).toFixed(1) + '%"></i></u><b>' + okr(q[1]) + '</b></div>').join('');
     if (kmD) L.push(['Dziś przejechane razem', '<b>' + okr(km) + '</b> km', 'wszystkie automaty, do północy ok. ' + okr(kmD) + ' km']);
     rek.sort((a, b) => b[1] - a[1]); if (rek.length) L.push(['Najwięcej km dziś, od północy do teraz', lista(rek, 8), '', 'l']);
-    const ms = H.plan.mies, MC = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+    const ms = H.plan.mies;
     if (ms) {
       const t3 = (D.f === 'q' ? ms.q : D.f === 'l' ? ms.l : ms.q.concat(ms.l)).slice().sort((a, b) => b[1] - a[1]).slice(0, 5), od = H.E.dayLabel(ms.od).split('.'), dw = H.E.dayLabel(ms.do).split('.');
       if (t3.length) L.push(['Top 5 ' + MC[dw[1] - 1] + ': najwięcej km (' + (od[1] === dw[1] ? +od[0] : +od[0] + '.' + od[1]) + '–' + +dw[0] + '.' + dw[1] + ')', t3.map(q => '<div><span>' + esc(venT([q[0]])) + '</span><p><u><i style="width:' + (100 * q[1] / t3[0][1]).toFixed(1) + '%"></i></u><small>na ' + q[2] + (q[2] === 1 ? ' pociągu' : ' pociągach') + '<em>, ' + q[3] + ' ' + odm(q[3], 'kurs', 'kursy', 'kursów') + '</em></small></p><b>' + okr(q[1]) + ' km</b></div>').join(''), '', 'l t3']);
@@ -465,12 +466,111 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     return L;
   }
   function statystyki(st, now) {
-    const k = Math.floor(now) + '|' + st.D.f + '|' + st.D.day; if (k === statK && statL.length) return; statK = k;
+    const k = Math.floor(now) + '|' + st.D.f + '|' + st.D.day; if (k === statK && statL.length) return; if (losO && k.split('|').slice(1).join() !== statK.split('|').slice(1).join()) losO = null; statK = k;
     try { statL = H.plan ? statLicz(st.D, now) : []; } catch (e) { console.error(e); statL = []; } statPokaz();
   }
   function statPokaz() {
-    const n = statL.length, o = n ? statL[statI % n] : null; const h = o ? '<h3>' + o[0] + '</h3><div class="g' + (o[3] ? ' ' + o[3] : '') + '">' + o[1] + '</div>' + (o[2] ? '<p>' + o[2] + '</p>' : '') + '<div class="kr" aria-hidden="true">' + statL.map((q, i) => '<i' + (i === statI % n ? ' class="t"' : '') + '></i>').join('') + '</div>' : '<p>Statystyki pojawią się z gotowym planem mapy.</p>';
-    if (h !== statHtml) { statHtml = h; $('.mp-stat').innerHTML = h; $('.mp-stat').classList.toggle('sr', !!o && !o[3]); }
+    const n = statL.length, o = losO || (n ? statL[statI % n] : null); const h = o ? '<h3>' + o[0] + '</h3><div class="g' + (o[3] ? ' ' + o[3] : '') + '">' + o[1] + '</div>' + (o[2] ? '<p>' + o[2] + '</p>' : '') + '<div class="kr" aria-hidden="true">' + statL.map((q, i) => '<i' + (!losO && i === statI % n ? ' class="t"' : '') + '></i>').join('') + '</div>' : '<p>Statystyki pojawią się z gotowym planem mapy.</p>';
+    if (h !== statHtml) { statHtml = h; $('.mp-stat .tr1').innerHTML = h; $('.mp-stat').classList.toggle('sr', !!o && !o[3]); } $('.mp-stat').classList.toggle('lo', !!losO);
+  }
+
+  // ---------- kostka: losowane ciekawostki (27.12.2026, życzenie użytkownika) ----------
+  // Każde naciśnięcie = inna ciekawostka na 6 sekund, potem wracają zwykłe statystyki. Nowa ciekawostka = jeden wpis w ciekawe().
+  // Zasady jak w statystykach: tylko aktywne automaty, cały dzień od północy do północy (od teraz wg planu), ta sama nazwa pociągu = ten sam pociąg, przystanki się liczą.
+  let losO = null, losW = [], losK = '', losS = 5;
+  const kostka = (n) => { const P = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n]; return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="5"/>' + P.map(i => '<circle cx="' + (6.5 + i % 3 * 5.5) + '" cy="' + (6.5 + Math.floor(i / 3) * 5.5) + '" r="2.1"/>').join('') + '</svg>'; };
+  const traf = (l) => l[Math.floor(Math.random() * l.length)];
+  function losuj() {
+    odlicz(); const b = $('.los'); losS = traf([1, 2, 3, 4, 5, 6].filter(n => n !== losS)); b.innerHTML = kostka(losS);
+    if (!H.plan || !statL.length) return; const K = ciekawe(zbierz(), nowAbs()), L = Object.keys(K); let o = null;
+    // jak tasowanie kart: żadna nie wraca, dopóki nie pokażą się wszystkie
+    for (let i = 0; i < L.length * 2 && !o; i++) {
+      losW = losW.filter(k => K[k]); if (!losW.length) { losW = L.slice(); for (let j = losW.length - 1; j > 0; j--) { const q = Math.floor(Math.random() * (j + 1)); [losW[j], losW[q]] = [losW[q], losW[j]]; } if (losW[losW.length - 1] === losK) losW.unshift(losW.pop()); }
+      const k = losW.pop(); try { o = K[k](); } catch (e) { console.error('ciekawostka ' + k, e); } if (o) losK = k;
+    }
+    if (o) { losO = o; statPokaz(); }
+  }
+  const MORZE = new Set(['Gdynia', 'Gdańsk', 'Sopot', 'Kołobrzeg', 'Świnoujście', 'Ustka', 'Łeba', 'Hel', 'Władysławowo', 'Darłowo']), GORY = new Set(['Zakopane', 'Nowy Targ', 'Bielsko-Biała', 'Żywiec', 'Wisła', 'Zwardoń', 'Jelenia Góra', 'Szklarska Poręba', 'Karpacz', 'Kudowa-Zdrój', 'Krynica-Zdrój', 'Nowy Sącz', 'Zagórz']);
+  const MCN = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+  const MCW = ['styczniu', 'lutym', 'marcu', 'kwietniu', 'maju', 'czerwcu', 'lipcu', 'sierpniu', 'wrześniu', 'październiku', 'listopadzie', 'grudniu'];
+  function ciekawe(D, now) {
+    const d0 = D.day * 1440, d1 = d0 + 1440, A = [], poc = new Map(), stac = new Map(), ruchM = new Map(), trM = new Map(), KM = PTKM;
+    for (const a of D.akt) {
+      const o = { v: a.v, tl: a.tl, jaz: 0, km: 0, kur: 0, noc: false, mia: [], g: gdzie(a, now) }; let kon = d0;
+      for (const x of a.tl.slice().sort((p, q) => p.depAbs - q.depAbs)) {
+        if (x.arrAbs <= d0 || x.depAbs >= d1) continue; const p = Math.max(kon, x.depAbs), k = Math.min(d1, x.arrAbs); if (k > p) { o.jaz += k - p; kon = k; } if (x.depAbs < d0 + 300) o.noc = true;
+        if (x.T) o.km += kmPo(x, d1 - x.depAbs) - kmPo(x, d0 - x.depAbs); if (x.tech) continue;
+        for (const [s, t] of [[x.from, x.depAbs], [x.to, x.arrAbs]]) { const c = t >= d0 && t < d1 && miejsce(s); if (c) ruchM.set(c, (ruchM.get(c) || 0) + 1); }
+        if (x.depAbs < d0) continue; o.kur++; const kl = num(x) + '|' + x.depAbs + '|' + x.from, z = poc.get(kl); const nw = { x, v: [a.v], km: x.T ? kmPo(x, 1e9) : 0, min: x.arrAbs - x.depAbs }; if (!z) poc.set(kl, nw); else if (nw.min > z.min) poc.set(kl, Object.assign(nw, { v: z.v.concat(a.v) })); else z.v.push(a.v);   // dwa automaty w jednym pociągu, jeden może wysiąść wcześniej
+        const ma = miejsce(x.from), mb = miejsce(x.to); if (ma && mb && ma !== mb) { const t = [ma, mb].sort((p, q) => p.localeCompare(q, 'pl')).join(' – '); trM.set(t, (trM.get(t) || 0) + 1); }
+      }
+      a.tl.forEach((x, i) => { const nx = a.tl[i + 1], c = x.arrAbs < d1 && (!nx || nx.depAbs > d0) && miejsce(x.to); if (c && o.mia.indexOf(c) < 0) o.mia.push(c); });
+      for (const c of o.mia) stac.set(c, (stac.get(c) || 0) + 1); A.push(o);
+    }
+    if (!A.length) return {};
+    const n = A.length, P = [...poc.values()], suma = (l, f) => l.reduce((s, q) => s + f(q), 0), pr = (a, b) => Math.round(100 * a / b) + '%', V = (l) => esc(venT(l)).replace('VEN ', 'VEN\u00a0'), m1 = (x) => H.E.prettyCity(x), ul = (x) => String(Math.round(x * 10) / 10).replace('.', ','), razy = (x) => ul(x) + (ul(x) === '1' ? ' raz' : ul(x).indexOf(',') > 0 ? ' raza' : ' razy');
+    const okr = (x) => tys(x >= 1000 ? Math.round(x / 100) * 100 : x >= 100 ? Math.round(x / 10) * 10 : x), hm = (m) => { m = Math.round(m); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); }, aut = (k) => odm(k, 'automat', 'automaty', 'automatów');
+    const klP = (x) => nazwaP(x).toLowerCase() || num(x), raz = (l) => { const S = new Set(); return l.filter(o => { const k = klP(o.x); if (S.has(k)) return false; S.add(k); return true; }); }, krP = (x) => esc(nazwaP(x) || num(x));
+    // wiersze listy: [podpis, wartość, napis]; pasek liczony od największej wartości albo od „max”
+    const li = (l, ile, max) => { l = l.slice(0, ile || 8); const m = max || Math.max(...l.map(q => q[1])); return l.map(q => '<div><span>' + q[0] + '</span><u><i style="width:' + (100 * q[1] / m).toFixed(1) + '%"></i></u><b>' + q[2] + '</b></div>').join(''); }, op = (l) => l.map(q => '<div><span>' + q[0] + '</span><b>' + q[1] + '</b></div>').join('');
+    const mal = (f) => (a, b) => f(b) - f(a), jaz = suma(A, a => a.jaz), kmD = suma(A, a => a.km), stoi = A.filter(a => a.g && a.g.t === 's'), M5 = [...stac].sort((a, b) => b[1] - a[1]);
+    const K = {
+      malo_stoi: () => ['Dziś najmniej stoją (% doby w trasie)', li(A.slice().sort(mal(a => a.jaz)).map(a => [V([a.v]), a.jaz, pr(a.jaz, 1440)]), 8, 1440), 'przeciętny automat: ' + pr(jaz, n * 1440), 'l'],
+      doba: () => ['Doba przeciętnego automatu', '<b>' + pr(jaz, n * 1440) + '</b> w trasie', hm(jaz / n) + ' jazdy i ' + hm(1440 - jaz / n) + ' postoju'],
+      stoi_teraz: () => { const l = stoi.filter(a => a.g.prev && now > a.g.prev.arrAbs).map(a => [a, now - a.g.prev.arrAbs]).sort((a, b) => b[1] - a[1]); return l.length > 2 && ['Najdłużej stoją w tej chwili', li(l.map(q => [V([q[0].v]) + ' ' + esc(q[0].g.c), q[1], q[1] < 60 ? hm(q[1]) : Math.floor(q[1] / 60) + ' h']), 8), 'liczone od ostatniego przyjazdu', 'l sz']; },
+      ile_stoi: () => { const m = new Map(); for (const a of stoi) m.set(a.g.c, (m.get(a.g.c) || 0) + 1); const t = [...m].sort((a, b) => b[1] - a[1])[0]; return t && ['Teraz stoi', '<b>' + pr(stoi.length, n) + '</b>', stoi.length + ' z ' + n + ' automatów, w ' + m.size + ' ' + (m.size === 1 ? 'mieście' : 'miastach') + '; najwięcej: ' + esc(t[0]) + ' (' + t[1] + ')']; },
+      jeden_pociag: () => { const l = raz(P.slice().sort(mal(o => o.min))); return l.length > 2 && ['Najdłużej w jednym pociągu dziś', li(l.map(o => [V(o.v) + ' ' + krP(o.x), o.min, hm(o.min)]), 8), 'z postojami na stacjach po drodze', 'l sz']; },
+      szybkie: () => { const l = raz(P.filter(o => o.km >= 100 && !o.x.timeUnknown && !o.x.estimated).map(o => Object.assign({ s: o.km / o.min * 60 }, o)).sort(mal(o => o.s))); return l.length > 4 && ['Najszybsze pociągi dziś (śr. km/h)', li(l.map(o => [krP(o.x), o.s, 'ok. ' + Math.round(o.s)]), 8), 'cała trasa razem z postojami na stacjach', 'l sz']; },
+      wolne: () => { const l = raz(P.filter(o => o.km >= 100 && !o.x.timeUnknown && !o.x.estimated).map(o => Object.assign({ s: o.km / o.min * 60 }, o)).sort((a, b) => a.s - b.s)); return l.length > 4 && ['Najwolniejsze pociągi dziś (śr. km/h)', li(l.map(o => [krP(o.x), o.s, 'ok. ' + Math.round(o.s)]), 8), 'cała trasa razem z postojami na stacjach', 'l sz']; },
+      kursy: () => ['Najwięcej kursów dziś', li(A.slice().sort((a, b) => b.kur - a.kur || b.km - a.km).map(a => [V([a.v]), a.kur, a.kur]), 8), 'średnio ' + ul(suma(A, a => a.kur) / n) + ' na automat', 'l'],
+      noc: () => { const k = A.filter(a => a.noc).length; return ['Nocna zmiana', '<b>' + pr(k, n) + '</b>', k + ' z ' + n + ' automatów ' + (now < d0 + 300 ? 'jest' : 'było') + ' dziś w trasie między 0:00 a 5:00']; },
+      para: () => { const l = P.filter(o => o.v.length > 1).sort(mal(o => o.v.length)), o = l.length && traf(l); return o && ['Po kilka automatów w pociągu', '<b>' + pr(l.length, P.length) + '</b> kursów', l.length + ' z ' + P.length + ' dziś, np. ' + V(o.v) + ' w pociągu ' + esc(num(o.x))]; },
+      ile_miast: () => { const j = M5.filter(q => q[1] === 1).map(q => esc(q[0])); return ['Miasta z automatem dziś', '<b>' + stac.size + '</b>', j.length ? 'tylko jeden automat: ' + j.slice(0, 4).join(', ') + (j.length > 4 ? ' i ' + (j.length - 4) + ' inne' : '') : 'wszędzie więcej niż jeden automat']; },
+      podroznik: () => { const l = A.slice().sort((a, b) => b.mia.length - a.mia.length || b.km - a.km); return ['Najwięcej miast dziś', li(l.map(a => [V([a.v]), a.mia.length, a.mia.length]), 8), V([l[0].v]) + ': ' + l[0].mia.map(esc).join(', '), 'l']; },
+      procent_miasta: () => { const q = traf(M5.slice(0, 10)); return q && [esc(q[0]) + ': ile automatów dziś', '<b>' + pr(q[1], n) + '</b>', q[1] + ' z ' + n + ' automatów ma tam dziś przystanek, postój albo nocowanie']; },
+      morze_gory: () => { const m = A.filter(a => a.mia.some(c => MORZE.has(c))), g = A.filter(a => a.mia.some(c => GORY.has(c))), o = m.filter(a => g.indexOf(a) >= 0); return (m.length || g.length) && ['Morze czy góry?', '<b>' + pr(m.length, n) + '</b> · <b>' + pr(g.length, n) + '</b>', 'nad morzem będzie dziś ' + m.length + ', w górach ' + g.length + (o.length ? '; tu i tu: ' + V(o.slice(0, 6).map(a => a.v)) + (o.length > 6 ? ' i ' + (o.length - 6) + ' inne' : '') : '')]; },
+      krance: () => { const l = A.filter(a => a.g), w = (f) => l.reduce((b, a) => !b || f(a.g) > f(b.g) ? a : b, null), t = (a) => V([a.v]) + ', ' + (a.g.t === 's' ? esc(a.g.c) : 'pociąg ' + krP(a.g.run)); return l.length > 3 && ['Teraz najdalej na…', op([['północ', t(w(g => -g.y))], ['południe', t(w(g => g.y))], ['wschód', t(w(g => g.x))], ['zachód', t(w(g => -g.x))]]), '', 'l op']; },
+      trasy: () => { const l = [...trM].sort((a, b) => b[1] - a[1]); return l.length > 3 && ['Najczęstsze trasy automatów dziś', li(l.map(q => [esc(q[0]), q[1], q[1]]), 8), 'przejazdy w obie strony razem', 'l sz']; },
+      ziemia: () => kmD > 4000 && ['Dziś razem dookoła Ziemi', razy(kmD / 40075).replace(/^\S+/, '<b>$&</b>'), 'do północy wszystkie automaty zrobią ok. ' + okr(kmD) + ' km'],
+      dlugie: () => { const l = P.filter(o => o.km), d = l.filter(o => o.km > 500).length; return l.length > 4 && ['Długie trasy', '<b>' + pr(d, l.length) + '</b> kursów', 'ma dziś ponad 500 km; średni kurs: ok. ' + okr(suma(l, o => o.km) / l.length) + ' km i ' + hm(suma(l, o => o.min) / l.length)]; },
+      polnoc: () => { const l = raz(P.filter(o => o.x.arrAbs > d1 && !o.x.timeUnknown).sort((a, b) => b.x.arrAbs - a.x.arrAbs)); return l.length > 1 && ['Pociągi jadące dziś przez północ', '<b>' + l.length + '</b>', 'z automatem na pokładzie; najdłużej ' + krP(l[0].x) + ', do ' + clk(l[0].x.arrAbs)]; },
+      okrezne: () => { const l = raz(P.filter(o => o.km && !o.x.timeUnknown && !o.x.estimated).map(o => { const T = o.x.T.p, a = T[0], b = T[T.length - 1], p = Math.hypot(a[0] - b[0], a[1] - b[1]) / KM; return Object.assign({ p, s: p > 100 ? 100 * (o.km / p - 1) : -1 }, o); }).filter(o => o.s > 0).sort(mal(o => o.s))); return l.length > 4 && ['Okrężne trasy: o ile dłużej niż prosto', li(l.map(o => [krP(o.x), o.s, '+' + Math.round(o.s) + '%']), 8), 'w porównaniu z linią prostą między miastami', 'l sz']; },
+      ruch_miasta: () => { const l = [...ruchM].sort((a, b) => b[1] - a[1]); return l.length > 3 && ['Odjazdy i przyjazdy dziś', li(l.map(q => [esc(q[0]), q[1], q[1]]), 8), 'liczone automatami', 'l']; },
+      srednio: () => { const l = A.filter(a => a.km >= 1).sort(mal(a => a.km)); return l.length > 2 && ['Średnio na jeden automat dziś', '<b>' + okr(kmD / n) + '</b> km', 'najwięcej ' + V([l[0].v]) + ' (' + okr(l[0].km) + '), najmniej ' + V([l[l.length - 1].v]) + ' (' + okr(l[l.length - 1].km) + ')']; },
+    };
+    if (D.f === 'ql') K.firmy = () => { const q = suma(A.filter(a => H.E.firmOf(a.v) === 'Q'), a => a.km); return kmD > 0 && ['Kilometry dziś: Quattro i Ledatel', '<b>' + pr(q, kmD) + '</b> · <b>' + (100 - Math.round(100 * q / kmD)) + '%</b>', 'Quattro ok. ' + okr(q) + ' km, Ledatel ok. ' + okr(kmD - q) + ' km']; };
+    // miesiąc: podsumowania policzone razem z planem (plan.js: ciekawe)
+    const ms = H.plan.mies, X = ms && ms.x, F = D.f, fi = (v) => F === 'ql' || (H.E.firmOf(v) === 'L') === (F === 'l'), wart = (q, i) => F === 'q' ? q[i] : F === 'l' ? q[i + 1] : q[i] + q[i + 1]; let W = [], wM = '', zak = '', nm = '', Mi = new Map();
+    if (X) {
+      const od = H.E.dayLabel(ms.od).split('.'), dw = H.E.dayLabel(ms.do).split('.'); W = X.w.filter(q => fi(q[0])).sort((a, b) => b[1] - a[1]); wM = (dw[1] === '09' ? 'we ' : 'w ') + MCW[dw[1] - 1]; nm = MC[dw[1] - 1]; zak = +od[0] + (od[1] === dw[1] ? '' : '.' + od[1]) + '–' + +dw[0] + '.' + dw[1]; Mi = new Map(X.c.map(q => [q[0], wart(q, 1)]));
+      const kmM = suma(W, q => q[1]), nW = W.length, tyt = (s) => esc(s.replace(/(^|[\s.-])(\p{L})/gu, (a, b, c) => b + c.toUpperCase())), sr = (l, i) => l.map(q => [q, wart(q, i)]).filter(q => q[1] > 0).sort((a, b) => b[1] - a[1]);
+      if (nW > 9 && kmM > 0) Object.assign(K, {
+        m_ziemia: () => ['Razem ' + wM + ' (' + zak + ')', '<b>' + okr(kmM) + '</b> km', 'to ' + razy(kmM / 40075) + ' dookoła Ziemi'],
+        m_ksiezyc: () => { const k = kmM / 384400; return ['Automatem na Księżyc', k < 1 ? '<b>' + Math.round(100 * k) + '%</b> drogi' : razy(k).replace(/^\S+/, '<b>$&</b>'), k < 1 ? 'tyle drogi na Księżyc zrobiły razem automaty ' + wM + ' (' + zak + ')' : 'tyle razy doleciałyby tam wszystkie razem za km z ' + nm + ' (' + zak + ')']; },
+        m_miasta_ven: () => ['Najwięcej różnych miast ' + wM, li(W.slice().sort((a, b) => b[4] - a[4] || b[1] - a[1]).map(q => [V([q[0]]), q[4], q[4]]), 8), zak, 'l'],
+        m_pociagi_ven: () => ['Na ilu pociągach ' + wM, li(W.slice().sort((a, b) => b[2] - a[2] || b[1] - a[1]).map(q => [V([q[0]]), q[2], q[2]]), 8), zak, 'l'],
+        m_wierne: () => { const l = W.filter(q => q[3] >= 10 && q[2] === 1 && q[5]).sort((a, b) => b[3] - a[3]), o = l.length && traf(l.slice(0, 8)); return o && ['Wierne jednemu pociągowi', '<b>' + pr(l.length, nW) + '</b>', wM + ' ' + l.length + ' z ' + nW + ' automatów, np. ' + V([o[0]]) + ': tylko ' + tyt(o[5]) + ', ' + o[3] + ' ' + odm(o[3], 'kurs', 'kursy', 'kursów')]; },
+        m_miasta: () => ['Najwięcej przyjazdów ' + wM, li(sr(X.c, 1).map(q => [esc(q[0][0]), q[1], tys(q[1])]), 8), zak, 'l'],
+        m_rekord: () => { const l = X.r.filter(q => fi(q[0])).sort((a, b) => b[2] - a[2]); return l.length > 3 && ['Rekordowe dni ' + wM + ' (km)', li(l.map(q => [V([q[0]]) + ', ' + H.E.dayLabel(q[1]), q[2], okr(q[2])]), 8), 'kursy rozpoczęte danego dnia', 'l sz']; },
+        m_dni: () => { const l = sr(X.d, 1); return l.length > 4 && ['Najpracowitsze dni ' + nm + ' (km)', li(l.map(q => [H.E.dowLabel(q[0][0]) + ' ' + H.E.dayLabel(q[0][0]), q[1], okr(q[1])]), 8), 'wszystkie automaty razem', 'l']; },
+        m_zmiana: () => { const l = sr(X.t, 1); return l.length > 3 && ['Ile różnych automatów miał pociąg', li(l.map(q => [tyt(q[0][0]), q[1], q[1]]), 8), wM + ' (' + zak + ')', 'l sz']; },
+        m_trasy: () => { const l = sr(X.s, 1); return l.length > 3 && ['Najczęstsze trasy ' + nm, li(l.map(q => [esc(q[0][0].split('|').join(' – ')), q[1], q[1]]), 8), 'przejazdy w obie strony razem, ' + zak, 'l sz']; },
+        m_malo: () => { const l = W.filter(q => q[1] > 0).reverse(); return l.length > 5 && ['Najmniej km ' + wM, li(l.map(q => [V([q[0]]), q[1], okr(q[1])]), 8), zak + ', bez automatów, które nie ruszyły', 'l']; },
+        m_prog: () => { const p = [2000, 5000, 10000, 15000, 20000, 30000, 40000].map(k => [k, W.filter(q => q[1] >= k).length]).filter(q => q[1]).sort((a, b) => Math.abs(a[1] / nW - .4) - Math.abs(b[1] / nW - .4))[0]; return p && ['Ponad ' + tys(p[0]) + ' km ' + wM, '<b>' + pr(p[1], nW) + '</b>', p[1] + ' z ' + nW + ' automatów, dane ' + zak]; },
+        m_czolo: () => nW > 20 && ['10 najpracowitszych ' + wM, '<b>' + pr(suma(W.slice(0, 10), q => q[1]), kmM) + '</b> wszystkich km', 'zrobiło 10 z ' + nW + ' automatów, prowadzi ' + V([W[0][0]]) + ' (' + zak + ')'],
+      });
+    }
+    // wylosowany automat i wylosowane miasto
+    K.automat = () => {
+      const a = traf(A.filter(q => q.g)); if (!a) return null; const g = a.g, i = W.findIndex(q => q[0] === a.v);
+      return [V([a.v]) + ' – wylosowany automat', op([['teraz', g.t === 'j' ? 'jedzie, ' + krP(g.run) + ' → ' + esc(m1(g.run.to)) : 'stoi, ' + esc(g.c) + (g.next ? ', rusza ' + when(g.next.depAbs, now) : '')], ['dziś', 'ok. ' + okr(a.km) + ' km, ' + a.kur + ' ' + odm(a.kur, 'kurs', 'kursy', 'kursów')], ['w trasie', pr(a.jaz, 1440) + ' doby'], ['miasta', a.mia.map(esc).join(', ') || '–']].concat(i >= 0 ? [[MCN[MC.indexOf(nm)], okr(W[i][1]) + ' km, ' + (i + 1) + '. miejsce z ' + W.length]] : [])), '', 'l op'];
+    };
+    K.miasto = () => {
+      const q = traf(M5.filter(z => z[1] > 1)); if (!q) return null; const c = q[0], tu = stoi.filter(a => a.g.c === c).map(a => a.v); let p = null, o = null;
+      for (const a of A) for (const x of a.tl) { if (x.tech) continue; if (x.arrAbs > now && miejsce(x.to) === c && (!p || x.arrAbs < p[0].arrAbs)) p = [x, a.v]; if (x.depAbs > now && miejsce(x.from) === c && (!o || x.depAbs < o[0].depAbs)) o = [x, a.v]; }
+      return [esc(c) + ' – wylosowane miasto', op([['dziś', q[1] + ' ' + aut(q[1]) + ' (' + pr(q[1], n) + ')'], ['teraz stoi', tu.length ? V(tu.slice(0, 4)) + (tu.length > 4 ? ' i ' + (tu.length - 4) + ' inne' : '') : 'żaden']].concat(p ? [['przyjedzie', when(p[0].arrAbs, now) + ' ' + V([p[1]]) + ', ' + krP(p[0])]] : [], o ? [['odjedzie', when(o[0].depAbs, now) + ' ' + V([o[1]]) + ' → ' + esc(m1(o[0].to))]] : []).concat(Mi.get(c) ? [[MCN[MC.indexOf(nm)], tys(Mi.get(c)) + ' ' + odm(Mi.get(c), 'przyjazd', 'przyjazdy', 'przyjazdów')]] : [])), '', 'l op'];
+    };
+    return K;
   }
   function trasa() {
     const o = items.find(q => q.id === sel && q.t === 'j'), a = $('.tr0'), b = $('.tr');
@@ -526,5 +626,5 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   document.addEventListener('visibilitychange', () => { if (!document.hidden && H && H.state.tab === 'mapa' && el) rysuj(true); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { mt.clear(); czcionki++; if (H && el && H.state.tab === 'mapa') rysuj(true); });
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { mt.clear(); czcionki++; if (H && el && H.state.tab === 'mapa') rysuj(true); });
-  window.VenMapaWidok = { MIASTA, punktM, nazwa: (DB, r) => nazwa(window.VenEngine, DB, r), _ramki: () => { const m = $('.mp-map'), t = $('.geo').getAttribute('transform').match(/-?\d[\d.]*(?:e-?\d+)?/g).map(Number), f = tory(m.clientWidth, m.clientHeight, t[0], t[1], t[2]); return items.filter(q => q.ram).map(q => ({ c: q.o.c, w: Math.round(q.w), h: Math.round(q.h), n: q.nums.length, t: f({ x: q.lx, y: q.ly, w: q.w, h: q.h }).map(Math.round) })); }, render, _stan: () => last, _items: () => items, _naz: nazwaP, _stacja: stacja, _rys: () => rysuj(true), _ogl: () => ogl, _zd: (a, b) => zdarzenia(last.D, a, b), _M: () => M };
+  window.VenMapaWidok = { _ciekawe: () => ciekawe(zbierz(), nowAbs()), _los: (o) => { losO = o; statT = Date.now(); statPokaz(); }, MIASTA, punktM, nazwa: (DB, r) => nazwa(window.VenEngine, DB, r), _ramki: () => { const m = $('.mp-map'), t = $('.geo').getAttribute('transform').match(/-?\d[\d.]*(?:e-?\d+)?/g).map(Number), f = tory(m.clientWidth, m.clientHeight, t[0], t[1], t[2]); return items.filter(q => q.ram).map(q => ({ c: q.o.c, w: Math.round(q.w), h: Math.round(q.h), n: q.nums.length, t: f({ x: q.lx, y: q.ly, w: q.w, h: q.h }).map(Math.round) })); }, render, _stan: () => last, _items: () => items, _naz: nazwaP, _stacja: stacja, _rys: () => rysuj(true), _ogl: () => ogl, _zd: (a, b) => zdarzenia(last.D, a, b), _M: () => M };
 })();
