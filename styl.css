@@ -21,7 +21,7 @@ input:focus-visible, button:focus-visible, .pl:focus-within { outline: 4px solid
 .mp .lin.bo { stroke: #35656f; stroke-width: 1; opacity: .6; }
 .mp .tr, .mp .tr0 { fill: none; stroke-width: 4; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; } .mp .tr0 { opacity: .35; }
 .mp .mi text { fill: #a9c4c6; font-weight: 500; paint-order: stroke; stroke: var(--m1); stroke-width: 3px; } .mp .mi circle { fill: #a9c4c6; }
-/* pogoda: temperatura przy mieście; czerwona, gdy w 5 dni ma być poniżej 3°C */
+/* pogoda: temperatura przy mieście; czerwona, gdy w 5 dni ma być poniżej −3°C */
 .mp .mi .tp { fill: #e8f1f1; font-weight: 600; } .mp .mi .tp.zl { fill: #ff6b6b; } .mp .mp-card .pg { margin: 0 0 6px; font-size: .9em; color: var(--ms); } .mp .mp-card .pg.zl { color: #ff8a8a; }
 .mp-svg text { font-family: var(--font-body); }
 .mp .kr line { stroke-width: 1.2; opacity: .6; }

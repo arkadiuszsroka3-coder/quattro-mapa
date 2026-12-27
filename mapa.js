@@ -307,7 +307,7 @@
     const ov = $('.ov'), malo = W < 620 && view.k < 2.4;   // telefon: na całej Polsce same numery, pełne napisy po przybliżeniu
     // miasta
     const wid = (x, y, z) => x > -z && y > -z && x < W + z && y < Hh + z;
-    const cit = []; const cs = fs * 1.02, MM = malo ? ['Warszawa', 'Kraków', 'Wrocław', 'Poznań', 'Gdynia', 'Szczecin', 'Lublin', 'Białystok'] : [...new Set(st.stoi.map(o => o.c).concat(MIASTA))];
+    const cit = []; const cs = fs * 1.2, MM = malo ? ['Warszawa', 'Kraków', 'Wrocław', 'Poznań', 'Gdynia', 'Szczecin', 'Lublin', 'Białystok'] : [...new Set(st.stoi.map(o => o.c).concat(MIASTA))];
     // pogoda: temperatura przy każdym podpisanym mieście (pogoda.js); lista miast idzie do pytania o prognozę
     const PG = window.VenPogoda;
     if (PG) PG.potrzebne(MM.map(c => { const p = punkt(c); if (!p) return null; const g = PG.geo(c) || geoZ(p); return [c, g[0], g[1]]; }).filter(Boolean));
@@ -609,7 +609,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   }
   // na stronie TV (pilot, nikt nie stoi przy ekranie) wybrany pociąg albo miasto zamyka się samo po 10 s (27.12.2026, życzenie użytkownika)
   let selT = 0;
-  // pogoda w oknie miasta: teraz i najniższa temperatura z prognozy na 5 dni (czerwono poniżej 3°C)
+  // pogoda w oknie miasta: teraz i najniższa temperatura z prognozy na 5 dni (czerwono poniżej −3°C)
   function pogodaOpis(c) {
     const t = window.VenPogoda ? window.VenPogoda.daj(c) : null; if (!t) return '';
     const d = t.km ? new Date(t.km) : null, kiedy = d && !isNaN(d) ? ' (' + ['nd', 'pn', 'wt', 'śr', 'cz', 'pt', 'sb'][d.getDay()] + ' ' + ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + ')' : '';
