@@ -403,7 +403,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   function sekundy() {
     if (!H || !el || !el.isConnected || H.state.tab !== 'mapa' || document.hidden) return; const n = nowAbs() + 1e-6, m = Math.floor(n), t = String(Math.floor((n - m) * 60)).padStart(2, '0'), x = $('.mp-clock s');
     if (m !== sekM) { sekM = m; bokZegar(n); } if (x.textContent !== t) x.textContent = t;
-    if (Date.now() - statT > 12000) { statT = Date.now(); statI++; statPokaz(); }
+    if (Date.now() - statT >= 6000) { statT = Date.now(); statI++; statPokaz(); }
   }
 
   // ---------- statystyki: liczone z planu raz na minutę, pokazywane po kolei ----------
@@ -415,7 +415,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     if (min >= x.arrAbs - x.depAbs) return c[c.length - 1]; if (min <= 0) return 0; const p = VM.posAt(T, x.B, min); return c[p.i] + Math.hypot(p.x - T.p[p.i][0], p.y - T.p[p.i][1]) / PTKM;
   }
   function statLicz(D, now) {
-    const L = [], d0 = D.day * 1440, d1 = d0 + 1440, poc = new Map(), ruch = new Array(24).fill(0), noc = new Map(); const rek = [], godz = [0, 0]; let km = 0, kmD = 0;
+    const L = [], d0 = D.day * 1440, d1 = d0 + 1440, poc = new Map(), ruch = new Array(24).fill(0), noc = new Map(); const rek = [], stac = new Map(); let km = 0, kmD = 0;
     for (const a of D.akt) {
       let kv = 0;
       for (const x of a.tl) {
@@ -425,22 +425,27 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
         if (x.tech || x.depAbs < d0) continue;
         const k = num(x) + '|' + x.depAbs + '|' + x.from, o = poc.get(k); if (o) { o.v.push(a.v); continue; } poc.set(k, { x, v: [a.v], km: x.T ? kmPo(x, 1e9) : 0 });
       }
+      // miasta, w których automat dziś stał (do teraz): każda przerwa między kursami – nocowanie, postój i przystanek; w mieście liczony raz
+      a.tl.forEach((x, i) => {
+        const nx = a.tl[i + 1], do_ = nx ? nx.depAbs : Infinity; if (x.arrAbs > now || do_ <= d0) return; const c = miejsce(x.to); if (!c) return;
+        const o = stac.get(c) || { v: new Set(), n: 0, p: 0, k: 0 }, m = do_ - x.arrAbs; stac.set(c, o); o.v.add(a.v); o[m >= 240 ? 'n' : m >= 150 ? 'p' : 'k']++;
+      });
       if (kv >= 1) rek.push([esc(venT([a.v])), kv]);
       const g = gdzie(a, d1 + 180); if (g && g.t === 's' && (g.dur === null || g.dur >= 240) && g.next) noc.set(g.c, (noc.get(g.c) || 0) + 1);
     }
-    for (const z of zdarzenia(D, now, now + 60)) godz[z.p]++;
     const czas = (m) => Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + Math.round(m % 60) + ' min' : ''), P = [...poc.values()], dojech = P.filter(o => o.x.arrAbs <= now).length, jedzie = P.filter(o => o.x.depAbs <= now && o.x.arrAbs > now).length;
     const okr = (n) => tys(n >= 1000 ? Math.round(n / 100) * 100 : n >= 100 ? Math.round(n / 10) * 10 : n);
     // [tytuł, treść, dopisek, rodzaj]: l = lista z paskami, w = wykres, reszta = jedna duża liczba
     const lista5 = (l) => l.slice(0, 5).map(q => '<div><span>' + q[0] + '</span><u><i style="width:' + (100 * q[1] / l[0][1]).toFixed(1) + '%"></i></u><b>' + okr(q[1]) + '</b></div>').join('');
     if (kmD) L.push(['Dziś przejechane razem', '<b>' + okr(km) + '</b> km', 'wszystkie automaty, do północy ok. ' + okr(kmD) + ' km']);
     rek.sort((a, b) => b[1] - a[1]); if (rek.length) L.push(['Najwięcej km dziś, od północy do teraz', lista5(rek), '', 'l']);
-    const tr = P.filter(o => o.km).sort((a, b) => b.km - a.km); if (tr.length) L.push(['Najdłuższe trasy dziś (km)', lista5(tr.map(o => [esc(num(o.x)), o.km])), esc(H.E.prettyCity(tr[0].x.from)) + ' → ' + esc(H.E.prettyCity(tr[0].x.to)) + ', ' + esc(venT(tr[0].v)) + ', ' + czas(tr[0].x.arrAbs - tr[0].x.depAbs), 'l']);
-    if (P.length) L.push(['Pociągi z automatem dziś', '<b>' + P.length + '</b>', 'dojechało ' + dojech + ' · jedzie ' + jedzie + ' · wyjedzie ' + (P.length - dojech - jedzie)]);
+    // ta sama nazwa, inny numer = ten sam pociąg w drugą stronę: na liście raz, z dłuższą trasą
+    const poc1 = (x) => nazwaP(x).toLowerCase() || num(x), byly = new Set(), tr = P.filter(o => o.km).sort((a, b) => b.km - a.km).filter(o => { const k = poc1(o.x); if (byly.has(k)) return false; byly.add(k); return true; }); if (tr.length) L.push(['Najdłuższe trasy dziś (km)', lista5(tr.map(o => [esc(num(o.x)), o.km])), esc(H.E.prettyCity(tr[0].x.from)) + ' ↔ ' + esc(H.E.prettyCity(tr[0].x.to)) + ', ' + esc(venT(tr[0].v)) + ', ' + czas(tr[0].x.arrAbs - tr[0].x.depAbs), 'l']);
+    if (P.length) L.push(['Pociągi z automatem dziś', '<b>' + new Set(P.map(o => poc1(o.x))).size + '</b>', 'kursów w obie strony ' + P.length + ': dojechało ' + dojech + ' · jedzie ' + jedzie + ' · wyjedzie ' + (P.length - dojech - jedzie)]);
     const mx = Math.max(...ruch), hT = Math.floor((now - d0) / 60), hM = ruch.indexOf(mx);
     if (mx) L.push(['Automaty w ruchu, godzina po godzinie', '<div class="sl">' + ruch.map((n, h) => '<i' + (h === hT ? ' class="t"' : '') + ' style="height:' + Math.max(3, 100 * n / mx).toFixed(0) + '%"></i>').join('') + '</div><div class="os"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>', 'najwięcej ok. ' + hM + ':30, jedzie wtedy ' + mx, 'w']);
     const N = [...noc].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pl')); if (N.length) L.push(['Najbliższa noc: ile automatów gdzie', lista5(N.map(q => [esc(q[0]), q[1]])), '', 'l']);
-    L.push(['W najbliższej godzinie', '<b>' + godz[0] + '</b> rusza, <b>' + godz[1] + '</b> dojeżdża', 'pociągi z automatem']);
+    const SL = [...stac].sort((a, b) => b[1].v.size - a[1].v.size || a[0].localeCompare(b[0], 'pl')); if (SL.length) L.push(['Gdzie stało dziś najwięcej automatów', lista5(SL.map(q => [esc(q[0]), q[1].v.size])), esc(SL[0][0]) + ': nocowania ' + SL[0][1].n + ', postoje ' + SL[0][1].p + ', przystanki ' + SL[0][1].k, 'l']);
     return L;
   }
   function statystyki(st, now) {
