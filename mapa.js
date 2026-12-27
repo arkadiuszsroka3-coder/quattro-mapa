@@ -307,7 +307,7 @@
     const ov = $('.ov'), malo = W < 620 && view.k < 2.4;   // telefon: na całej Polsce same numery, pełne napisy po przybliżeniu
     // miasta
     const wid = (x, y, z) => x > -z && y > -z && x < W + z && y < Hh + z;
-    const cit = []; const cs = fs * 1.2, MM = malo ? ['Warszawa', 'Kraków', 'Wrocław', 'Poznań', 'Gdynia', 'Szczecin', 'Lublin', 'Białystok'] : [...new Set(st.stoi.map(o => o.c).concat(MIASTA))];
+    const cit = []; const cs = fs * 1.4, MM = malo ? ['Warszawa', 'Kraków', 'Wrocław', 'Poznań', 'Gdynia', 'Szczecin', 'Lublin', 'Białystok'] : [...new Set(st.stoi.map(o => o.c).concat(MIASTA))];
     // pogoda: temperatura przy każdym podpisanym mieście (pogoda.js); lista miast idzie do pytania o prognozę
     const PG = window.VenPogoda;
     if (PG) PG.potrzebne(MM.map(c => { const p = punkt(c); if (!p) return null; const g = PG.geo(c) || geoZ(p); return [c, g[0], g[1]]; }).filter(Boolean));
