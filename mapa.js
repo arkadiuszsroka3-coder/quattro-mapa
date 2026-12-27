@@ -4,7 +4,11 @@
   const VM = window.VenMapa, NS = 'http://www.w3.org/2000/svg';
   const KOL = ['#ff6b6b', '#ffd23f', '#3ec9ff', '#7ee05f', '#ff8fd6', '#ffa040', '#a99bff', '#2fe0b5', '#f4f06a', '#6fa8ff'];
   // na mapie tylko główne miasta (i te, w których coś stoi)
-  const MIASTA = ['Warszawa', 'Kraków', 'Łódź', 'Wrocław', 'Poznań', 'Gdynia', 'Szczecin', 'Lublin', 'Białystok', 'Katowice', 'Rzeszów', 'Olsztyn'];
+  const MIASTA = ['Warszawa', 'Kraków', 'Łódź', 'Wrocław', 'Poznań', 'Gdynia', 'Szczecin', 'Lublin', 'Białystok', 'Katowice', 'Rzeszów', 'Olsztyn', 'Bochnia'];
+  // miasta, których nie ma na liście stacji sieci: punkt na linii wyznaczony z położenia geograficznego (Bochnia: linia Kraków – Tarnów; 27.12.2026, życzenie użytkownika)
+  const DODATKOWE = { 'Bochnia': [2588.5, 3255.8] };
+  // punkt mapy → przybliżone położenie geograficzne (dopasowanie do 128 stacji, średni błąd ok. 6 km) – dla pogody w miastach spoza listy w pogoda.js
+  const geoZ = (p) => [-8.79432e-06 * p[0] - 0.00157928 * p[1] + 55.1289, 0.00257204 * p[0] - 1.56838e-05 * p[1] + 13.8466];
   const PUNKT = { 'Warszawa': 'Warszawa Centralna', 'Kraków': 'Kraków Gł.', 'Łódź': 'Łódź Fabryczna', 'Wrocław': 'Wrocław Gł.', 'Poznań': 'Poznań Gł.', 'Gdynia': 'Gdynia Gł.', 'Gdańsk': 'Gdańsk Gł.', 'Szczecin': 'Szczecin Gł.', 'Bydgoszcz': 'Bydgoszcz Gł.', 'Lublin': 'Lublin Gł.', 'Olsztyn': 'Olsztyn Gł.', 'Opole': 'Opole Gł.', 'Toruń': 'Toruń Gł.' };
   let H = null, M = null, el = null, box = null, tv = true, sel = null, scale = 1, err = '', loading = null;
   let view = { k: 1, x: 0, y: 0 }, items = [], prevPos = new Map(), prevCol = new Map(), layoutAt = 0, sizeKey = '', timer = null, data = null;
@@ -45,8 +49,8 @@
   }
   const dodFor = (x) => { const DB = H.state.DB; return DB.prevLite && x.day < DB.prevS ? DB.prevLite.dod : DB.dod; };
   function miejsce(raw) { if (H.plan) return H.plan.miejsce(raw); const p = M.place(raw); return p ? VM.city(p) : null; }
-  const punktM = (M, c) => { const i = M.st[PUNKT[c] || c]; return i === undefined ? null : M.nd[i]; };
-  function punkt(c) { const n = M.gotowe ? c : PUNKT[c] || c; const i = M.st[n]; return i === undefined ? null : M.nd[i]; }
+  const punktM = (M, c) => { const i = M.st[PUNKT[c] || c]; return i === undefined ? DODATKOWE[c] || null : M.nd[i]; };
+  function punkt(c) { const n = M.gotowe ? c : PUNKT[c] || c; const i = M.st[n]; return i === undefined ? DODATKOWE[c] || null : M.nd[i]; }
 
   // gdzie jest automat w chwili „now”: w pociągu na trasie albo stoi w mieście między kursami
   function gdzie(a, now) {
@@ -102,6 +106,7 @@
     $('.mp-card').addEventListener('click', e => { if (e.target.closest('[data-x]')) { sel = null; rysuj(true); return; }  });
     $('.mp-stat').addEventListener('click', (e) => { if (e.target.closest('[data-m]')) return; losO = null; statI++; odlicz(); statPokaz(); });
     sizeKey = ''; zegKl = ''; oglMin = ''; sekM = -1; statHtml = '';
+    if (window.VenPogoda) window.VenPogoda.zmiana = () => { if (el) { bokKey = ''; rysuj(true); } };
   }
   // Przyciski: pilot telewizora potrafi zgubić zwykłe „kliknięcie”, więc na dużym ekranie działa już samo naciśnięcie,
   // także tuż obok przycisku (kursor pilota jest mało dokładny). Jedno naciśnięcie = jedno działanie.
@@ -303,7 +308,10 @@
     // miasta
     const wid = (x, y, z) => x > -z && y > -z && x < W + z && y < Hh + z;
     const cit = []; const cs = fs * 1.02, MM = malo ? ['Warszawa', 'Kraków', 'Wrocław', 'Poznań', 'Gdynia', 'Szczecin', 'Lublin', 'Białystok'] : [...new Set(st.stoi.map(o => o.c).concat(MIASTA))];
-    for (const c of MM) { const p = punkt(c); if (!p) continue; const x = X(p[0]), y = Y(p[1]); if (!wid(x, y, 60)) continue; const w = szer(c, cs, 500); const zaj = st.stoi.some(o => o.c === c); cit.push({ c, px: x, py: y, x: x + cs * (zaj ? 1.25 : .55), y: y - cs * .62, w, h: cs * 1.2 }); }
+    // pogoda: temperatura przy każdym podpisanym mieście (pogoda.js); lista miast idzie do pytania o prognozę
+    const PG = window.VenPogoda;
+    if (PG) PG.potrzebne(MM.map(c => { const p = punkt(c); if (!p) return null; const g = PG.geo(c) || geoZ(p); return [c, g[0], g[1]]; }).filter(Boolean));
+    for (const c of MM) { const p = punkt(c); if (!p) continue; const x = X(p[0]), y = Y(p[1]); if (!wid(x, y, 60)) continue; const tp = PG ? PG.daj(c) : null; const w = szer(c + (tp ? ' ' + tp.txt : ''), cs, 500); const zaj = st.stoi.some(o => o.c === c); cit.push({ c, tp, px: x, py: y, x: x + cs * (zaj ? 1.25 : .55), y: y - cs * .62, w, h: cs * 1.2 }); }
     // elementy
     const L = [], ST = [];
     for (const o of st.jad) { const x = X(o.x), y = Y(o.y); if (!wid(x, y, 0)) continue; const a = malo ? o.vens.join(' + ') : venT(o.vens), b = malo ? '' : nrP(o.run), c = malo ? '' : naz(o.run), w = Math.max(szer(a, fs, 700), szer(b, fs, 600), szer(c, fs * .86, 500)) + fs * .7; L.push(Object.assign(o, { sx: x, sy: y, a, b, nz: c, w, h: fs * (malo ? 1.62 : c ? 3.65 : 2.6), mr: fs * (malo ? .55 : .8) })); }
@@ -331,7 +339,7 @@
     items = [...new Set(ST.concat(L))];
     let s = '<g class="mi" font-size="' + cs.toFixed(1) + '">';
     const zajete = new Set(st.stoi.map(o => o.c));
-    for (const c of cit) { const n = zajete.has(c.c) ? '' : '<circle cx="' + c.px.toFixed(1) + '" cy="' + c.py.toFixed(1) + '" r="' + (cs * .2).toFixed(1) + '"/>'; s += n; s += '<text x="' + c.x.toFixed(1) + '" y="' + (c.y + cs).toFixed(1) + '">' + esc(c.c) + '</text>'; }
+    for (const c of cit) { const n = zajete.has(c.c) ? '' : '<circle cx="' + c.px.toFixed(1) + '" cy="' + c.py.toFixed(1) + '" r="' + (cs * .2).toFixed(1) + '"/>'; s += n; s += '<text x="' + c.x.toFixed(1) + '" y="' + (c.y + cs).toFixed(1) + '">' + esc(c.c) + (c.tp ? '<tspan class="tp' + (c.tp.mroz ? ' zl' : '') + '" dx="' + (cs * .28).toFixed(1) + '">' + c.tp.txt + '</tspan>' : '') + '</text>'; }
     s += '</g><g class="kr">';
     for (const o of L) { const ex = Math.min(o.lx + o.w, Math.max(o.lx, o.sx)), ey = Math.min(o.ly + o.h, Math.max(o.ly, o.sy)); s += '<line x1="' + o.sx.toFixed(1) + '" y1="' + o.sy.toFixed(1) + '" x2="' + ex.toFixed(1) + '" y2="' + ey.toFixed(1) + '" stroke="' + (o.kol || '#dfe8ea') + '"/>'; }
     s += '</g>';
@@ -601,6 +609,12 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   }
   // na stronie TV (pilot, nikt nie stoi przy ekranie) wybrany pociąg albo miasto zamyka się samo po 10 s (27.12.2026, życzenie użytkownika)
   let selT = 0;
+  // pogoda w oknie miasta: teraz i najniższa temperatura z prognozy na 5 dni (czerwono poniżej 3°C)
+  function pogodaOpis(c) {
+    const t = window.VenPogoda ? window.VenPogoda.daj(c) : null; if (!t) return '';
+    const d = t.km ? new Date(t.km) : null, kiedy = d && !isNaN(d) ? ' (' + ['nd', 'pn', 'wt', 'śr', 'cz', 'pt', 'sb'][d.getDay()] + ' ' + ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + ')' : '';
+    return '<p class="pg' + (t.mroz ? ' zl' : '') + '">Teraz ' + t.txt + ', najniżej w 5 dni ' + t.minTxt + kiedy + '</p>';
+  }
   function wybierz(id) { sel = sel === id ? null : id; clearTimeout(selT); if (sel && H.oszczednie) selT = setTimeout(() => { if (el && sel === id) { sel = null; rysuj(true); } }, 10000); rysuj(true); }
   // wybrany pociąg albo miasto: w panelu, na miejscu ogłoszeń, żeby niczego nie zasłaniać na mapie; ogłoszenia i głos działają pod spodem
   function karta(now) {
@@ -610,7 +624,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
       const x = o.run, P = o.T.p, names = o.T.stops.filter(s => s.n !== 'CMK' && (P[s.i][2] > 0)), t = (s) => x.depAbs + VM.timeAt(o.T, o.B, P[s.i][2]);
       const nx = names.find(s => t(s) > now);
       h += '<h4>' + esc(num(x)) + '</h4><div class="vv">' + o.vens.map(vb).join('') + '</div><p><b>' + clk(x.depAbs) + '</b> ' + esc(H.E.prettyStation(x.from)) + '<br><b>' + clk(x.arrAbs) + '</b> ' + esc(H.E.prettyStation(x.to)) + '</p>' + (nx && nx !== names[names.length - 1] ? '<p>Następny punkt: ' + esc(nx.n) + ' ok. ' + clk(t(nx)) + '</p>' : '') + '<p class="s">' + (x.timeUnknown || (x.estimated && !x.tech) ? 'Godziny szacowane – pociągu albo stacji nie ma w Dodatku B. ' : '') + (x.predicted ? 'Według obiegówki i ostatnich dni – potwierdzi nowszy GREX.' : 'Przydział jest w GREX.') + '</p>';
-    } else h += '<h4>' + esc(o.o.c) + '</h4>' + o.o.l.map(z => '<div class="w">' + vb(z.v) + '<span>' + opis(z, now) + '</span></div>').join('');
+    } else h += '<h4>' + esc(o.o.c) + '</h4>' + pogodaOpis(o.o.c) + o.o.l.map(z => '<div class="w">' + vb(z.v) + '<span>' + opis(z, now) + '</span></div>').join('');
     const y = c.dataset.id === o.id ? c.scrollTop : 0; c.dataset.id = o.id; c.innerHTML = h; c.classList.remove('hidden'); c.scrollTop = y;
   }
   const rodz = (z) => z.dur === null ? 'stoi' : z.dur >= 240 ? 'nocowanie' : z.dur >= 150 ? 'postój' : 'przystanek';
@@ -627,7 +641,7 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     if (key === bokKey && !full) return; bokKey = key;
     $('.mp-count').innerHTML = '<div class="wi"><p><b>' + a + '</b> z ' + n + ' ' + (D.f === 'q' ? 'aktywne' : D.f === 'l' ? 'Ledatel' : 'Q+L') + '</p><dl><div><dt>jedzie</dt><dd class="a">' + st.nj + '</dd></div><div><dt>stoi</dt><dd class="b">' + st.ns + '</dd></div><div><dt>nieaktywne</dt><dd class="c">' + (n - a) + '</dd></div></dl></div>' + (D.f === 'ql' ? '<p class="ql">Quattro <b>' + (a - aL) + '</b> z ' + (n - D.allL) + ' &nbsp; Ledatel <b>' + aL + '</b> z ' + D.allL + '</p>' : '') + '<div class="bar"><i style="width:' + (100 * st.nj / n).toFixed(1) + '%"></i><i class="b" style="width:' + (100 * st.ns / n).toFixed(1) + '%"></i></div>';
     const e = D.DB.exportAbs;
-    $('.mp-foot').innerHTML = 'GREX z ' + H.E.dayLabel(Math.floor(e / 1440)) + ' ' + clk(e) + ', wg rozkładu, nie GPS.' + (st.bez.length ? ' Bez miejsca na mapie: VEN ' + st.bez.map(esc).join(', ') + '.' : '');
+    $('.mp-foot').innerHTML = 'GREX z ' + H.E.dayLabel(Math.floor(e / 1440)) + ' ' + clk(e) + ', wg rozkładu, nie GPS.' + (window.VenPogoda && window.VenPogoda.jest() ? ' Pogoda: MET Norway.' : '') + (st.bez.length ? ' Bez miejsca na mapie: VEN ' + st.bez.map(esc).join(', ') + '.' : '');
   }
 
   async function wczytaj() {
