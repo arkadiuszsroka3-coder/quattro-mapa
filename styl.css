@@ -93,6 +93,7 @@ input:focus-visible, button:focus-visible, .pl:focus-within { outline: 4px solid
 @container (max-width: 270px) { .mp-stat .t3 small { white-space: normal; } }
 @container (max-height: 95px) { .mp-stat .t3 u { display: none; } .mp-stat .t3 p { display: block !important; } .mp-stat .l.t3 > div:nth-child(3) { display: grid; } }
 @container (max-height: 74px) { .mp-stat p, .mp-stat .kr { display: none; } .mp-stat .l > div:nth-child(n+3) { display: none; } }
+.mp-stat .l.m3 > div:nth-child(3) { display: grid; }
 .mp-dol { display: flex; justify-content: space-between; gap: 12px; line-height: 1.2; } .mp-dol > div { padding: 0; margin: 0 !important; font-size: 10px; color: var(--ms); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: auto; } .mp-dol .mp-foot { flex: 1 1 auto; min-width: 0; } .mp-dol .mp-muz { flex: 0 1 auto; min-width: 0; }
 @media (min-width: 1500px) and (min-width: 761px) { .mp-count .wi p, .mp .mp-count dt { font-size: 16px; } .mp-count .wi p b { font-size: 34px; } .mp .mp-count dd { font-size: 25px; } .mp .mp-count .ql { font-size: 15px; } .mp .mp-count .bar { height: 6px; } .mp-dol > div { font-size: 12px; } .mp-pole { height: 28%; } }
 @media (max-height: 620px) and (min-width: 761px) { .mp-pole { height: 21%; } .mp-count .wi p, .mp .mp-count dt { font-size: 11px; } .mp-count .wi p b { font-size: 18px; } .mp .mp-count dd { font-size: 14px; } .mp-dol > div { font-size: 8.5px; } }
