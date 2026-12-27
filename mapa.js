@@ -83,9 +83,8 @@
   const PRZ = (l) => l.map(b => '<button type="button" data-m="' + b[0] + '"' + (b[0] === 'grex' ? ' class="wg"' : '') + ' title="' + b[2] + '" aria-label="' + b[2] + '">' + b[1] + '</button>').join('');
   const WYL = [['out2', 'Wyloguj', 'Wyloguj']];
   function szkielet() {
-    box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g></svg><svg class="mp-svg gora" aria-hidden="true"><g class="ov"></g></svg>' +
-      '<div class="mp-card hidden"></div></div>' +
-      '<aside class="mp-side"><div class="mp-clock"><b></b><span></span></div><div class="mp-count"></div><section class="mp-ogl" aria-label="Ogłoszenia" aria-live="polite"></section>' +
+    box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g></svg><svg class="mp-svg gora" aria-hidden="true"><g class="ov"></g></svg></div>' +
+      '<aside class="mp-side"><div class="mp-clock"><b></b><span></span></div><div class="mp-count"></div><div class="mp-pole"><section class="mp-ogl" aria-label="Ogłoszenia" aria-live="polite"></section><section class="mp-card hidden" aria-label="Wybrany pociąg albo miasto"></section></div>' +
       '<div class="mp-menu"><div class="rz">' + PRZ([['f-q', 'Q', 'Tylko Quattro'], ['f-l', 'L', 'Tylko Ledatel'], ['f-ql', 'Q+L', 'Quattro i Ledatel'], ['in', '+', 'Przybliż'], ['out', '−', 'Oddal'], ['fit', 'Polska', 'Cała Polska'], ['sm', 'A−', 'Mniejsze napisy'], ['lg', 'A+', 'Większe napisy']]) +
       '</div><div class="rz zr">' + PRZ([['r-jazz', 'Jazz', 'Radio RMF Smooth jazz'], ['r-zet', 'ZET', 'Radio ZET'], ['r-maxx', 'MAXX', 'Radio RMF MAXX'], ['r-pol', 'Polskie', 'Radio RMF Polskie przeboje'], ['r-vox', 'VOX', 'Radio VOX FM'], ['r-rap', 'Rap', 'Radio RMF Hip hop']]) +
       '</div><div class="rz">' + PRZ([['muz', '♪ Muzyka', 'Włącz albo wyłącz muzykę'], ['cis', '♪−', 'Muzyka ciszej'], ['glo', '♪+', 'Muzyka głośniej']]) +
@@ -108,7 +107,7 @@
   function przyciski() {
     const bok = el.querySelector('.mp-side'); let byl = -1e4, typ = '';   // jedno naciśnięcie wysyła kilka zdarzeń: liczy się pierwszy rodzaj, ten sam rodzaj ponownie = nowe naciśnięcie
     const traf = (e) => {
-      const b = e.target && e.target.closest && e.target.closest('[data-m]'); if (b) return b; const t = e.changedTouches ? e.changedTouches[0] : e; if (!t || t.clientX === undefined) return null;
+      const b = e.target && e.target.closest && e.target.closest('[data-m]'); if (b) return b; if (e.target && e.target.closest && e.target.closest('.mp-card')) return null; const t = e.changedTouches ? e.changedTouches[0] : e; if (!t || t.clientX === undefined) return null;
       let naj = null, nd = 18; for (const q of bok.querySelectorAll('[data-m]')) { if (q.dataset.m === 'out2') continue; const c = q.getBoundingClientRect(); if (!c.width) continue; const d = Math.hypot(Math.max(c.left - t.clientX, 0, t.clientX - c.right), Math.max(c.top - t.clientY, 0, t.clientY - c.bottom)); if (d < nd) { nd = d; naj = q; } } return naj;
     };
     const f = (e) => {
@@ -406,15 +405,16 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     a.setAttribute('d', f(P.slice(0, o.i + 1).concat([[o.x, o.y]]))); b.setAttribute('d', f([[o.x, o.y]].concat(P.slice(o.i + 1)))); a.setAttribute('stroke', o.kol); b.setAttribute('stroke', o.kol);
   }
   function wybierz(id) { sel = sel === id ? null : id; rysuj(true); }
+  // wybrany pociąg albo miasto: w panelu, na miejscu ogłoszeń, żeby niczego nie zasłaniać na mapie; ogłoszenia i głos działają pod spodem
   function karta(now) {
-    const c = $('.mp-card'), o = items.find(q => q.id === sel); if (!o) { c.classList.add('hidden'); return; }
+    const c = $('.mp-card'), o = items.find(q => q.id === sel); $('.mp-side').classList.toggle('wyb', !!o); if (!o) { c.classList.add('hidden'); return; }
     const vb = (v) => '<b class="vb">' + esc(H.E.venLabel(H.state.DB, v)) + '</b>'; let h = '<button type="button" class="x" data-x aria-label="Zamknij">×</button>';
     if (o.t === 'j') {
       const x = o.run, P = o.T.p, names = o.T.stops.filter(s => s.n !== 'CMK' && (P[s.i][2] > 0)), t = (s) => x.depAbs + VM.timeAt(o.T, o.B, P[s.i][2]);
       const nx = names.find(s => t(s) > now);
       h += '<h4>' + esc(num(x)) + '</h4><div class="vv">' + o.vens.map(vb).join('') + '</div><p><b>' + clk(x.depAbs) + '</b> ' + esc(H.E.prettyStation(x.from)) + '<br><b>' + clk(x.arrAbs) + '</b> ' + esc(H.E.prettyStation(x.to)) + '</p>' + (nx && nx !== names[names.length - 1] ? '<p>Następny punkt: ' + esc(nx.n) + ' ok. ' + clk(t(nx)) + '</p>' : '') + '<p class="s">' + (x.timeUnknown || (x.estimated && !x.tech) ? 'Godziny szacowane – pociągu albo stacji nie ma w Dodatku B. ' : '') + (x.predicted ? 'Według obiegówki i ostatnich dni – potwierdzi nowszy GREX.' : 'Przydział jest w GREX.') + '</p>';
     } else h += '<h4>' + esc(o.o.c) + '</h4>' + o.o.l.map(z => '<div class="w">' + vb(z.v) + '<span>' + opis(z, now) + '</span></div>').join('');
-    c.innerHTML = h; c.classList.remove('hidden');
+    const y = c.dataset.id === o.id ? c.scrollTop : 0; c.dataset.id = o.id; c.innerHTML = h; c.classList.remove('hidden'); c.scrollTop = y;
   }
   const rodz = (z) => z.dur === null ? 'stoi' : z.dur >= 240 ? 'nocowanie' : z.dur >= 150 ? 'postój' : 'przystanek';
   const opis = (z, now) => z.next ? '<b>' + when(z.next.depAbs, now) + '</b> ' + esc(num(z.next)) + ' <i>→ ' + esc(H.E.prettyCity(z.next.to)) + '</i>' : 'dalszy kurs nieznany';
