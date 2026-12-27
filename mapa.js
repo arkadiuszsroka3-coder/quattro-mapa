@@ -281,7 +281,9 @@
   function widokWczytaj(W, Hh) { widokTxt = H.ls('widok') || ''; const p = widokTxt.split(',').map(Number); if (p.length === 3 && p.every(isFinite) && p[0] > 1 && p[0] <= 12) view = { k: p[0], x: W / 2 - p[1] * p[0] * W, y: Hh / 2 - p[2] * p[0] * Hh }; }
   let widokTxt = null;
   let koszt1 = 0, ostatni = 0, klatka = 0;
-  function rysuj(full) { const t = performance.now(), l = layoutAt; rysuj1(full); ostatni = performance.now(); requestAnimationFrame(() => setTimeout(() => { klatka = klatka * .6 + (performance.now() - t) * .4; }, 0)); if (layoutAt !== l) koszt1 = koszt1 ? koszt1 * .6 + (ostatni - t) * .4 : ostatni - t; }
+  // karta w tle albo zgaszony ekran: przeglądarka wstrzymuje rysowanie, więc takiego pomiaru nie wolno brać (mapa stawała potem na wiele minut)
+  let ukrycia = 0; document.addEventListener('visibilitychange', () => { ukrycia++; });
+  function rysuj(full) { const t = performance.now(), l = layoutAt; rysuj1(full); ostatni = performance.now(); const u = ukrycia; requestAnimationFrame(() => setTimeout(() => { if (u === ukrycia && !document.hidden) klatka = klatka * .6 + Math.min(3000, performance.now() - t) * .4; }, 0)); if (layoutAt !== l) koszt1 = koszt1 ? koszt1 * .6 + (ostatni - t) * .4 : ostatni - t; }
   // najpierw przeglądarka pokazuje wciśnięty przycisk, potem liczy mapę; kilka szybkich kliknięć = jedno liczenie
   let zamow = 0; function potem() { if (zamow) return; zamow = 1; requestAnimationFrame(() => setTimeout(() => { zamow = 0; rysuj(true); }, 0)); }
   function rysuj1(full) {
