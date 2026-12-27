@@ -151,7 +151,7 @@
   }
   function muzyka() {
     const z = window.VenMuzyka; if (!el || !z) return; const s = z.stan(), b = $('[data-m="muz"]');
-    b.setAttribute('aria-pressed', String(s.gra)); b.textContent = s.gra && s.czeka ? '♪ Kliknij!' : '♪ Muzyka'; for (const k of ['cis', 'glo']) $('[data-m="' + k + '"]').disabled = !s.gra;
+    b.setAttribute('aria-pressed', String(s.gra)); b.textContent = s.gra && s.czeka ? '♪ Kliknij!' : s.gra ? '♪ Muzyka ' + Math.round(s.glos * 100) + '%' : '♪ Muzyka'; for (const k of ['cis', 'glo']) $('[data-m="' + k + '"]').disabled = !s.gra;
     for (const q of el.querySelectorAll('.zr [data-m]')) q.setAttribute('aria-pressed', String(s.gra && q.dataset.m === 'r-' + s.co));
     const f = $('.mp-muz'), t = s.noc ? 'Cisza nocna do 6:00. Głos i muzyka wrócą same.' : s.gra ? '♪ ' + s.tytul + (s.laczy ? ' – łączę…' : '') + ' (' + Math.round(s.glos * 100) + '%)' : ''; if (f.textContent !== t) f.textContent = t;
   }
