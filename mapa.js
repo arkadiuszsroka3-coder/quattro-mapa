@@ -91,7 +91,7 @@
       '<aside class="mp-side"><div class="mp-clock"><b><u></u><s></s></b><span></span></div><div class="mp-count"></div><p class="mp-stary" role="status" hidden></p><div class="mp-pole"><section class="mp-ogl" aria-label="Ogłoszenia" aria-live="polite"></section><section class="mp-card hidden" aria-label="Wybrany pociąg albo miasto"></section></div><section class="mp-stat" aria-label="Statystyki"><div class="tr1"></div><button type="button" class="los" data-m="los" aria-label="Wylosuj ciekawostkę">' + kostka(5) + '</button></section>' +
       '<div class="mp-menu"><div class="rz">' + PRZ([['f-q', 'Q', 'Tylko Quattro'], ['f-l', 'L', 'Tylko Ledatel'], ['f-ql', 'Q+L', 'Quattro i Ledatel'], ['in', '+', 'Przybliż'], ['out', '−', 'Oddal'], ['fit', 'Polska', 'Cała Polska'], ['sm', 'A−', 'Mniejsze napisy'], ['lg', 'A+', 'Większe napisy']]) +
       '</div><div class="rz zr">' + PRZ([['r-jazz', 'Jazz', 'Radio RMF Smooth jazz'], ['r-zet', 'ZET', 'Radio ZET'], ['r-maxx', 'MAXX', 'Radio RMF MAXX'], ['r-pol', 'Polskie', 'Radio RMF Polskie przeboje'], ['r-vox', 'VOX', 'Radio VOX FM'], ['r-rap', 'Rap', 'Radio RMF Hip hop'], ['r-rappl', 'Rap PL', 'Radio RMF Polski hip hop']]) +
-      '</div><div class="rz r3">' + PRZ([['muz', '♪ Muzyka', 'Włącz albo wyłącz muzykę'], ['cis', '♪−', 'Muzyka ciszej'], ['glo', '♪+', 'Muzyka głośniej']]) +
+      '</div><div class="rz r3">' + PRZ([['muz', 'Muzyka', 'Włącz albo wyłącz muzykę'], ['cis', '♪−', 'Muzyka ciszej'], ['glo', '♪+', 'Muzyka głośniej']]) +
       '</div><div class="rz r3">' + PRZ([['mowa', 'Głos', 'Włącz albo wyłącz komunikaty głosowe'], ['mci', 'Głos −', 'Lektor ciszej'], ['mgl', 'Głos +', 'Lektor głośniej']]) +
       '</div><div class="rz r4">' + PRZ([['noc', 'Cisza 22–6', 'Cisza nocna: od 22:00 do 6:00 bez głosu i muzyki'], ['tv', 'Pełny ekran', 'Pełny ekran']].concat(H.wgrywa ? [['grex', 'Narzędzie', 'Przejdź do narzędzia']] : [], WYL)) + '</div></div><div class="mp-dol"><div class="mp-foot"></div><div class="mp-muz"></div></div></aside></div>';
     el = box.querySelector('.mp'); if (tv) el.classList.add('tv');
@@ -151,9 +151,9 @@
   }
   function muzyka() {
     const z = window.VenMuzyka; if (!el || !z) return; const s = z.stan(), b = $('[data-m="muz"]');
-    b.setAttribute('aria-pressed', String(s.gra)); b.textContent = s.gra && s.czeka ? '♪ Kliknij!' : s.gra ? '♪ Muzyka ' + Math.round(s.glos * 100) + '%' : '♪ Muzyka'; for (const k of ['cis', 'glo']) $('[data-m="' + k + '"]').disabled = !s.gra;
+    b.setAttribute('aria-pressed', String(s.gra)); b.textContent = s.gra && s.czeka ? 'Kliknij!' : s.gra ? 'Muzyka ' + Math.round(s.glos * 100) + '%' : 'Muzyka'; for (const k of ['cis', 'glo']) $('[data-m="' + k + '"]').disabled = !s.gra;
     for (const q of el.querySelectorAll('.zr [data-m]')) q.setAttribute('aria-pressed', String(s.gra && q.dataset.m === 'r-' + s.co));
-    const f = $('.mp-muz'), t = s.noc ? 'Cisza nocna do 6:00. Głos i muzyka wrócą same.' : s.gra ? '♪ ' + s.tytul + (s.laczy ? ' – łączę…' : '') + ' (' + Math.round(s.glos * 100) + '%)' : ''; if (f.textContent !== t) f.textContent = t;
+    const f = $('.mp-muz'), t = s.noc ? 'Cisza nocna do 6:00. Głos i muzyka wrócą same.' : s.gra ? s.tytul + (s.laczy ? ' – łączę…' : '') + ' (' + Math.round(s.glos * 100) + '%)' : ''; if (f.textContent !== t) f.textContent = t;
   }
   function glos() {
     const z = window.VenGlos; if (!el || !z) return; const s = z.stan(), b = $('[data-m="mowa"]');
