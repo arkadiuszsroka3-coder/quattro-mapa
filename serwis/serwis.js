@@ -2,7 +2,7 @@
 // Pisana celowo starym językiem (ES5, XMLHttpRequest, bez bibliotek), żeby działała także na wieloletnich telefonach.
 (function () {
   'use strict';
-  var BAZA = 'https://lrmipgtpgasjyschkddk.supabase.co', KEY = 'sb_publishable_calm_gTbnEuJBAVjJOg2yA_PhukQdtE', DOM = '@mapa.vending', DAY = 1440, COL = 4, NOC = 120, WERSJA = 58;
+  var BAZA = 'https://lrmipgtpgasjyschkddk.supabase.co', KEY = 'sb_publishable_calm_gTbnEuJBAVjJOg2yA_PhukQdtE', DOM = '@mapa.vending', DAY = 1440, COL = 4, NOC = 120, WERSJA = 59;
   var $ = function (i) { return document.getElementById(i); };
   var DNI = ['nd', 'pn', 'wt', 'śr', 'cz', 'pt', 'sb'], RODZ = ['Przystanek', 'Postój', 'Nocowanie', 'Stoi', 'W naprawie', 'Postój', 'U producenta'], KLASA = ['prz', 'pos', 'noc', 'zle', 'zle', 'pos', 'zle'];
   var pam = {};   // gdy przeglądarka nie pozwala zapamiętywać (tryb prywatny), wszystko działa do zamknięcia strony
@@ -59,7 +59,7 @@
   var zap = json(ls('dane')), S = { d: zap && zap.dane, ver: zap && zap.ver, ogl: (zap && zap.ogl) || [], zak: 'ven', ven: +(ls('ven') || 0) || null, miasto: ls('miasto') || null, prz: ls('przystanki') === '1', off: 0, dzien: null, nowe: {}, lista: false, ekran: '' };
   if (S.d && S.d.w !== 1) { S.d = null; S.ver = null; }
   function ekran(n) { if (S.ekran === n) return; S.ekran = n; var l = ['info', 'log', 'kto', 'czeka', 'app'], i; for (i = 0; i < l.length; i++) $(l[i]).hidden = l[i] !== n; window.scrollTo(0, 0); }
-  function info(t) { $('info-t').innerHTML = esc(t); ekran('info'); }
+  function info(t) { $('info-t').innerHTML = esc(t); $('info-w').hidden = true; ekran('info'); }
   function wyczysc() { S.d = null; S.ver = null; S.ogl = []; ls('dane', null); }
   function wyloguj() { ses = null; ls('sesja', null); wyczysc(); ls('ven', null); ls('miasto', null); S.ven = S.miasto = null; $('haslo').value = ''; ekran('log'); }
 
@@ -73,7 +73,7 @@
       siec(false); zegar = o.czas - new Date().getTime(); ls('zegar', String(Math.round(zegar)));
       if (o.stan === 'nowy') { wyczysc(); ekran('kto'); return; }
       if (o.stan === 'czeka') { wyczysc(); $('czeka-o').innerHTML = esc(o.osoba); ekran('czeka'); plan(8); return; }
-      if (o.stan !== 'ok') { wyczysc(); info('To konto nie ma dostępu.'); return; }
+      if (o.stan !== 'ok') { wyczysc(); info('To konto nie ma jeszcze dostępu. Sprawdzam ponownie co kilka sekund.'); $('info-w').hidden = false; plan(10); return; }
       if (o.dane && o.dane.w === 1) { S.d = o.dane; S.ver = o.ver; } S.ogl = o.ogl || [];
       ls('dane', JSON.stringify({ ver: S.ver, dane: S.d, ogl: S.ogl })); pokaz(); plan(60);
     });
