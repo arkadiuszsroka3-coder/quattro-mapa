@@ -30,7 +30,7 @@
     try { const w = await V.wersje(); if (w[progNazwa] && w[progNazwa] !== progVer) stary = true; } catch (e) { /* za chwilę */ }
     return stary;
   }
-  const PLAN_STAT = 4;   // ta sama liczba co STAT w plan.js
+  const PLAN_STAT = 5;   // ta sama liczba co STAT w plan.js
   function planStan() {
     const g = V.znana('pliki/grex'); if (!g) return null;
     const w = {}; for (const n of ['grex', 'dodatek', 'pamiec', 'dodatek_a']) w[n] = (V.znana('pliki/' + n) || {}).ver; const z = V.zrodla(w).join('|'), p = V.znana('pliki/plan'), m = p && p.dane.meta, d = Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date())) / 864e5;

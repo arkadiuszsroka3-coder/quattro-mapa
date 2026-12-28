@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const DAY = 1440, WER = 1, PRZOD = 9;
+  const DAY = 1440, WER = 2, PRZOD = 9;
   const MIASTA = ['Kraków', 'Warszawa', 'Łódź', 'Wrocław', 'Gdynia', 'Hel', 'Szczecin', 'Świnoujście', 'Kołobrzeg', 'Olsztyn', 'Białystok', 'Suwałki', 'Zielona Góra', 'Poznań', 'Lublin', 'Przemyśl', 'Piła', 'Bydgoszcz'];
   const PRODUCENT = { 150: { po: '2026-12-28', miasto: 'Bydgoszcz', stacja: 'zakład PESA' } };
   const poc = (s) => String(s || '').replace(/\s*\(p[a-z]?\d{1,3}\)/gi, '').trim();
@@ -14,11 +14,11 @@
       let nr = ''; if (ma) for (const x of DB.byVen[v]) if (x.wagon && !x.predicted) nr = x.wagon; if (!nr && W[v] && W[v].typ === 'COMBO') nr = W[v].nr;
       if (r) {
         const pr = PRODUCENT[v];
-        if (pr && !DB.byVen[v].some(x => !x.predicted && x.day >= Date.parse(pr.po) / 864e5)) G.push([T(pr.miasto), T(pr.stacja), 0, 0, 6, 1, -1, -1, -1, -1, -1]);
+        if (pr && !DB.byVen[v].some(x => !x.predicted && x.day >= Date.parse(pr.po) / 864e5)) G.push([T(pr.miasto), T(pr.stacja), 0, 0, 6, 17, -1, -1, -1, -1, -1]);
         else for (const g of r.gaps) {
           if (!g.open && g.end <= od) continue; if (g.start >= dok) continue;
           const dlugo = !g.open && g.dur >= 30 * 60, kind = g.repair && (g.open || dlugo) ? 4 : g.open ? (g.unknownNext ? 5 : 3) : { przystanek: 0, postoj: 1, nocowanie: 2 }[g.kind];
-          let start = g.start, fl = (g.startUnknown ? 1 : 0) + (g.endUnknown ? 2 : 0) + (g.estimated || g.depEstimated ? 4 : 0) + (dlugo ? 8 : 0);
+          let start = g.start, fl = (g.startUnknown ? 1 : 0) + (g.endUnknown ? 2 : 0) + (g.estimated || g.depEstimated ? 4 : 0) + (dlugo ? 8 : 0) + (g.arrPredicted ? 32 : 16);
           if (g.repair && g.open) { start = g.repair.since * DAY; fl |= 1; }
           const prz = r.timeline.find(x => x.arrAbs === g.start && !x.tech), bezp = !g.viaTech && !g.repair && !g.unrecorded;
           let arr = poc(g.arrivedWith), dep = '';
@@ -27,7 +27,7 @@
           const alt = g.depAlt && !g.depConfirmed && g.depWith ? poc(g.depAlt.label) + ' → ' + g.depAlt.to : '', st = (g.repair && g.repair.remtrak) || g.remtrak ? 'REMTRAK' : g.station && g.station !== g.cityPretty ? g.station : '';
           G.push([T(g.cityPretty), T(st), start, g.open ? 0 : g.end, kind, fl, T(arr), bezp && prz ? T(E.prettyCity(prz.from)) : -1, T(dep), g.open ? -1 : T(g.depTo), T(alt)]);
         }
-        for (const x of r.timeline) if (x.depAbs !== null && x.arrAbs !== null && x.arrAbs > od && x.depAbs < dok) K.push([x.depAbs, x.arrAbs, T(x.tech ? 'przejazd techniczny' : poc(E.trainLabel(DB, x)) || 'kurs'), T(E.prettyCity(x.from)), T(E.prettyCity(x.to)), x.estimated ? 1 : 0]);
+        for (const x of r.timeline) if (x.depAbs !== null && x.arrAbs !== null && x.arrAbs > od && x.depAbs < dok) K.push([x.depAbs, x.arrAbs, T(x.tech ? 'przejazd techniczny' : poc(E.trainLabel(DB, x)) || 'kurs'), T(E.prettyCity(x.from)), T(E.prettyCity(x.to)), (x.estimated ? 1 : 0) + (x.predicted ? 4 : 2)]);
       }
       V.push([+v, ed ? ed[1] : '', String(nr).replace(/\s+/g, ' ').trim().replace(/^50\s*51\s*/, ''), G, K]);
     }
