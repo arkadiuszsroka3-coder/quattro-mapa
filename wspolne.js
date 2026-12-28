@@ -85,8 +85,8 @@
       V.info('Wczytuję…');
       try {
         const k = ok(await sb.from('konta').select('wgrywa,admin,serwis,ogloszenia').eq('user_id', s.user.id).maybeSingle()); if (!k) { V.info('To konto nie ma jeszcze dostępu.', true); return; }
-        // wspólne konto serwisantów ma własną, prostą stronę na telefon – tu i tak nic by nie zobaczyło (prawa w bazie)
-        if (k.serwis) { try { localStorage.setItem('serwis-sesja', JSON.stringify({ a: s.access_token, r: s.refresh_token, e: s.expires_at * 1000 })); localStorage.removeItem('quattro-ven'); } catch (e) { /* zaloguje się tam jeszcze raz */ } location.replace('serwis/'); return; }
+        // wspólne konto serwisantów ma osobną aplikację na telefon – tu nic by nie zobaczyło (prawa w bazie)
+        if (k.serwis) { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { localStorage.removeItem('quattro-ven'); } V.info('To konto działa tylko w aplikacji na telefon. O adres zapytaj w biurze.', true); return; }
         V.konto = k; await dalej(k);
       } catch (e) { console.error(e); V.info(V.blad(e) + ' Próbuję ponownie…', true); setTimeout(idz, Math.min(60000, 5000 * ++proba)); }
     };

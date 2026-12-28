@@ -61,7 +61,6 @@
   // zakładka „Zgody”: telefony wspólnego konta serwisantów (tabela telefony; dane dostaje tylko telefon ze zgodą – pilnuje tego baza)
   const tel = async (f) => { const r = await f(V.sb.from('telefony')); if (r.error) throw r.error; return r.data; }, bezProby = () => { if (proba) throw new Error('Wersja próbna niczego nie zapisuje.'); };
   const telefony = {
-    adres: new URL('serwis/', location.href.split(/[?#]/)[0]).href,
     lista: async () => { const d = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date()); return (await tel(t => t.select('id,osoba,opis,zgoda,zgloszony,ostatnio,dzien,dzis').order('zgloszony', { ascending: false }).limit(1000))).map(x => Object.assign({}, x, x.zgoda && x.dzis ? { opis: [x.opis, 'zapytań dziś: ' + (x.dzien === d ? x.dzis : 0)].filter(Boolean).join(' · ') } : {})); },
     haslo: async () => { bezProby(); const r = await V.sb.rpc('serwis_haslo'); if (r.error) throw r.error; return r.data; },
     zgoda: async (id, tak) => { bezProby(); return tel(t => t.update({ zgoda: tak }).eq('id', id)); },
