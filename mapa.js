@@ -311,7 +311,7 @@
     // pogoda: temperatura przy każdym podpisanym mieście (pogoda.js); lista miast idzie do pytania o prognozę
     const PG = window.VenPogoda;
     if (PG) PG.potrzebne(MM.map(c => { const p = punkt(c); if (!p) return null; const g = PG.geo(c) || geoZ(p); return [c, g[0], g[1]]; }).filter(Boolean));
-    for (const c of MM) { const p = punkt(c); if (!p) continue; const x = X(p[0]), y = Y(p[1]); if (!wid(x, y, 60)) continue; const tp = PG ? PG.daj(c) : null; const w = szer(c + (tp ? ' ' + tp.txt : ''), cs, 500); const zaj = st.stoi.some(o => o.c === c); cit.push({ c, tp, px: x, py: y, x: x + cs * (zaj ? 1.25 : .55), y: y - cs * .62, w, h: cs * 1.2 }); }
+    for (const c of MM) { const p = punkt(c); if (!p) continue; const x = X(p[0]), y = Y(p[1]); if (!wid(x, y, 60)) continue; const tp = PG ? PG.daj(c) : null; const w = szer(c + (tp ? ' ' + tp.txt : ''), cs, 500); const zaj = st.stoi.some(o => o.c === c); const od = cs * (zaj ? 1.25 : .55), lewo = x + od + w > W - 2 && x - od - w > 2; /* podpis, który nie mieści się przy prawej krawędzi mapy (np. Hrubieszów), stoi po lewej stronie punktu */ cit.push({ c, tp, px: x, py: y, x: lewo ? x - od - w : x + od, y: y - cs * .62, w, h: cs * 1.2 }); }
     // elementy
     const L = [], ST = [];
     for (const o of st.jad) { const x = X(o.x), y = Y(o.y); if (!wid(x, y, 0)) continue; const a = malo ? o.vens.join(' + ') : venT(o.vens), b = malo ? '' : nrP(o.run), c = malo ? '' : naz(o.run), w = Math.max(szer(a, fs, 700), szer(b, fs, 600), szer(c, fs * .86, 500)) + fs * .7; L.push(Object.assign(o, { sx: x, sy: y, a, b, nz: c, w, h: fs * (malo ? 1.62 : c ? 3.65 : 2.6), mr: fs * (malo ? .55 : .8) })); }
