@@ -76,8 +76,8 @@
     for (const a of D.akt) {
       const g = gdzie(a, now);
       if (!g) { bez.push(a.v); continue; }
-      if (g.t === 'j') { nj++; const k = 'j' + g.run.key + '|' + Math.round(g.x) + '|' + Math.round(g.y); const o = jad.get(k); if (o) o.vens.push(a.v); else jad.set(k, Object.assign({ id: 'j' + g.run.key + '-' + a.v, vens: [a.v] }, g)); }
-      else { ns++; if (g.dur !== null && g.dur < 240) np++; const o = stoi.get(g.c); if (o) o.l.push(Object.assign({ v: a.v }, g)); else stoi.set(g.c, { id: 's' + g.c, t: 's', c: g.c, x: g.x, y: g.y, l: [Object.assign({ v: a.v }, g)] }); }
+      if (g.t === 'j') { nj++; const k = 'j' + g.run.key + '|' + Math.round(g.x) + '|' + Math.round(g.y); const o = jad.get(k); if (o) { o.vens.push(a.v); o.pr.push(!!g.run.predicted); } else jad.set(k, Object.assign({ id: 'j' + g.run.key + '-' + a.v, vens: [a.v], pr: [!!g.run.predicted] }, g)); }
+      else { ns++; const w = g.prev || g.next; g.pr = !w || !!w.predicted; if (g.dur !== null && g.dur < 240) np++; const o = stoi.get(g.c); if (o) o.l.push(Object.assign({ v: a.v }, g)); else stoi.set(g.c, { id: 's' + g.c, t: 's', c: g.c, x: g.x, y: g.y, l: [Object.assign({ v: a.v }, g)] }); }
     }
     for (const o of stoi.values()) o.l.sort((p, q) => (p.next ? p.next.depAbs : 1e12) - (q.next ? q.next.depAbs : 1e12));
     return { D, nj, ns, np, bez, jad: [...jad.values()], stoi: [...stoi.values()].sort((a, b) => b.l.length - a.l.length || a.c.localeCompare(b.c, 'pl')) };
@@ -87,7 +87,7 @@
   const PRZ = (l) => l.map(b => '<button type="button" data-m="' + b[0] + '"' + (b[0] === 'grex' ? ' class="wg"' : '') + ' title="' + b[2] + '" aria-label="' + b[2] + '">' + b[1] + '</button>').join('');
   const WYL = [['out2', 'Wyloguj', 'Wyloguj']];
   function szkielet() {
-    box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g></svg><svg class="mp-svg gora" aria-hidden="true"><g class="ov"></g></svg></div>' +
+    box.innerHTML = '<div class="mp" id="mp"><div class="mp-map"><svg class="mp-svg" role="img" aria-label="Mapa Polski z aktywnymi vendingami"><g class="geo"></g></svg><svg class="mp-svg gora" aria-hidden="true"><g class="ov"></g></svg><p class="mp-zn"><i class="znk tak"></i>potwierdzony przyjazd<i class="znk nie"></i>prognoza systemu</p></div>' +
       '<aside class="mp-side"><div class="mp-clock"><b><u></u><s></s></b><span></span></div><div class="mp-count"></div><p class="mp-stary" role="status" hidden></p><div class="mp-pole"><section class="mp-ogl" aria-label="Ogłoszenia" aria-live="polite"></section><section class="mp-card hidden" aria-label="Wybrany pociąg albo miasto"></section></div><section class="mp-stat" aria-label="Statystyki"><div class="tr1"></div><button type="button" class="los" data-m="los" aria-label="Wylosuj ciekawostkę">' + kostka(5) + '</button></section>' +
       '<div class="mp-menu"><div class="rz">' + PRZ([['f-q', 'Q', 'Tylko Quattro'], ['f-l', 'L', 'Tylko Ledatel'], ['f-ql', 'Q+L', 'Quattro i Ledatel'], ['in', '+', 'Przybliż'], ['out', '−', 'Oddal'], ['fit', 'Polska', 'Cała Polska'], ['sm', 'A−', 'Mniejsze napisy'], ['lg', 'A+', 'Większe napisy']]) +
       '</div><div class="rz zr">' + PRZ([['r-jazz', 'Jazz', 'Radio RMF Smooth jazz'], ['r-zet', 'ZET', 'Radio ZET'], ['r-maxx', 'MAXX', 'Radio RMF MAXX'], ['r-pol', 'Polskie', 'Radio RMF Polskie przeboje'], ['r-vox', 'VOX', 'Radio VOX FM'], ['r-rap', 'Rap', 'Radio RMF Hip hop'], ['r-rappl', 'Rap PL', 'Radio RMF Polski hip hop']]) +
@@ -278,6 +278,8 @@
     stoi: '<rect class="kw" x="-10" y="-10" width="20" height="20" rx="4"/>',
     jedzie: '<path d="M13 0L-8 -10.5L-3.6 0L-8 10.5Z"/>', stoiwtrasie: '<circle r="8.5"/>'
   };
+  // znaczek w rogu napisu: ptaszek = potwierdzone, pytajnik = prognoza. Rysowany kreską, bez czcionki.
+  const znak = (x, y, r, pr) => '<g class="znk ' + (pr ? 'nie' : 'tak') + '" transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') scale(' + (r / 10).toFixed(3) + ')"><circle r="10"/><path d="' + (pr ? 'M-3.4 -2.8C-3.4 -7 3.6 -7 3.4 -2.8C3.2 -.2 0 -.2 0 2.4M0 5.8V5.9' : 'M-4.8 .4L-1.4 3.8L4.8 -3.6') + '"/></g>';
   let last = null;
   // co kilka sekund tylko sprawdzenie, czy zmieniła się minuta (zegar, ogłoszenia); pełny rysunek rzadziej
   let minuta = -1; function tyknij() { const now = nowAbs(), m = Math.floor(now); if (m === minuta || !last) return; minuta = m; if (Math.floor(now / 1440) !== last.D.day) { rysuj(true); return; } bokZegar(now); ogloszenia(last, now); statystyki(last, now); }
@@ -357,8 +359,8 @@
       const tx = (k, cx, ty, t) => '<text class="' + k + ' sr" x="' + cx.toFixed(1) + '" y="' + ty.toFixed(1) + '">' + esc(t) + '</text>', R = fs * .3, hg = malo ? o.h : fs * 1.34;
       if (o.t === 'j') s += '<g class="lb' + on + '" data-id="' + esc(o.id) + '" font-size="' + F + '"><rect class="tl" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" rx="' + rx + '" stroke="' + o.kol + '"/>' +
         (malo ? '<rect fill="' + o.kol + '" x="' + x + '" y="' + y + '" width="' + o.w + '" height="' + o.h + '" rx="' + rx + '"/>' : '<path fill="' + o.kol + '" d="M' + x + ' ' + (y + hg) + 'v' + (R - hg) + 'a' + R + ' ' + R + ' 0 0 1 ' + R + ' -' + R + 'h' + (o.w - 2 * R) + 'a' + R + ' ' + R + ' 0 0 1 ' + R + ' ' + R + 'v' + (hg - R) + 'z"/>') +
-        tx('v', x + o.w / 2, y + fs * (malo ? 1.13 : 1.04), o.a) + (malo ? '' : tx('p', x + o.w / 2, y + fs * 2.32, o.b) + (o.nz ? '<text class="p nz sr" font-size="' + (fs * .86).toFixed(1) + '" x="' + (x + o.w / 2).toFixed(1) + '" y="' + (y + fs * 3.3).toFixed(1) + '">' + esc(o.nz) + '</text>' : '')) + '</g>';
-      else s += '<g class="lb ra' + on + '" data-id="' + esc(o.id) + '" font-size="' + o.fr.toFixed(1) + '"><rect class="tl" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" rx="' + rx + '"/>' + o.nums.map((v, i) => tx('n', x + o.sr[i % o.per], y + o.fr * .98 + Math.floor(i / o.per) * o.wier, v)).join('') + '</g>';
+        tx('v', x + o.w / 2, y + fs * (malo ? 1.13 : 1.04), o.a) + (malo ? '' : tx('p', x + o.w / 2, y + fs * 2.32, o.b) + (o.nz ? '<text class="p nz sr" font-size="' + (fs * .86).toFixed(1) + '" x="' + (x + o.w / 2).toFixed(1) + '" y="' + (y + fs * 3.3).toFixed(1) + '">' + esc(o.nz) + '</text>' : '')) + znak(x + o.w + fs * .12, y - fs * .1, fs * .44, o.pr.some(Boolean)) + '</g>';
+      else s += '<g class="lb ra' + on + '" data-id="' + esc(o.id) + '" font-size="' + o.fr.toFixed(1) + '"><rect class="tl" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" rx="' + rx + '"/>' + o.nums.map((v, i) => tx(o.o.l[i].pr ? 'n pr' : 'n', x + o.sr[i % o.per], y + o.fr * .98 + Math.floor(i / o.per) * o.wier, v)).join('') + znak(x + o.w + fs * .12, y - fs * .1, fs * .38, o.o.l.some(z => z.pr)) + '</g>';
     }
     ov.innerHTML = s;
     trasa(); bok(st, now, full); ogloszenia(st, now); karta(now); statystyki(st, now);
@@ -619,12 +621,12 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   // wybrany pociąg albo miasto: w panelu, na miejscu ogłoszeń, żeby niczego nie zasłaniać na mapie; ogłoszenia i głos działają pod spodem
   function karta(now) {
     const c = $('.mp-card'), o = items.find(q => q.id === sel); $('.mp-side').classList.toggle('wyb', !!o); if (!o) { c.classList.add('hidden'); return; }
-    const vb = (v) => '<b class="vb">' + esc(H.E.venLabel(H.state.DB, v)) + '</b>'; let h = '<button type="button" class="x" data-x aria-label="Zamknij">×</button>';
+    const vb = (v, pr) => '<b class="vb">' + esc(H.E.venLabel(H.state.DB, v)) + '<i class="znk ' + (pr ? 'nie' : 'tak') + '" role="img" aria-label="' + (pr ? 'prognoza systemu' : 'potwierdzony przyjazd') + '"></i></b>'; let h = '<button type="button" class="x" data-x aria-label="Zamknij">×</button>';
     if (o.t === 'j') {
       const x = o.run, P = o.T.p, names = o.T.stops.filter(s => s.n !== 'CMK' && (P[s.i][2] > 0)), t = (s) => x.depAbs + VM.timeAt(o.T, o.B, P[s.i][2]);
       const nx = names.find(s => t(s) > now);
-      h += '<h4>' + esc(num(x)) + '</h4><div class="vv">' + o.vens.map(vb).join('') + '</div><p><b>' + clk(x.depAbs) + '</b> ' + esc(H.E.prettyStation(x.from)) + '<br><b>' + clk(x.arrAbs) + '</b> ' + esc(H.E.prettyStation(x.to)) + '</p>' + (nx && nx !== names[names.length - 1] ? '<p>Następny punkt: ' + esc(nx.n) + ' ok. ' + clk(t(nx)) + '</p>' : '') + '<p class="s">' + (x.timeUnknown || (x.estimated && !x.tech) ? 'Godziny szacowane – pociągu albo stacji nie ma w Dodatku B. ' : '') + (x.predicted ? 'Według obiegówki i ostatnich dni – potwierdzi nowszy GREX.' : 'Przydział jest w GREX.') + '</p>';
-    } else h += '<h4>' + esc(o.o.c) + '</h4>' + pogodaOpis(o.o.c) + o.o.l.map(z => '<div class="w">' + vb(z.v) + '<span>' + opis(z, now) + '</span></div>').join('');
+      h += '<h4>' + esc(num(x)) + '</h4><div class="vv">' + o.vens.map((v, i) => vb(v, o.pr[i])).join('') + '</div><p><b>' + clk(x.depAbs) + '</b> ' + esc(H.E.prettyStation(x.from)) + '<br><b>' + clk(x.arrAbs) + '</b> ' + esc(H.E.prettyStation(x.to)) + '</p>' + (nx && nx !== names[names.length - 1] ? '<p>Następny punkt: ' + esc(nx.n) + ' ok. ' + clk(t(nx)) + '</p>' : '') + '<p class="s">' + (x.timeUnknown || (x.estimated && !x.tech) ? 'Godziny szacowane – pociągu albo stacji nie ma w Dodatku B. ' : '') + (x.predicted ? 'Według obiegówki i ostatnich dni – potwierdzi nowszy GREX.' : 'Przydział jest w GREX.') + '</p>';
+    } else h += '<h4>' + esc(o.o.c) + '</h4>' + pogodaOpis(o.o.c) + o.o.l.map(z => '<div class="w">' + vb(z.v, z.pr) + '<span>' + opis(z, now) + '</span></div>').join('');
     const y = c.dataset.id === o.id ? c.scrollTop : 0; c.dataset.id = o.id; c.innerHTML = h; c.classList.remove('hidden'); c.scrollTop = y;
   }
   const rodz = (z) => z.dur === null ? 'stoi' : z.dur >= 240 ? 'nocowanie' : z.dur >= 150 ? 'postój' : 'przystanek';

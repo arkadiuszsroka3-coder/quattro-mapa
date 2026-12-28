@@ -123,3 +123,12 @@ input:focus-visible, button:focus-visible, .pl:focus-within { outline: 4px solid
 .mp-menu { container-type: inline-size; } .mp .mp-menu .r3 { display: grid; grid-template-columns: 1.4fr 1fr 1fr; } .mp .mp-menu .r4 { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 @container (max-width: 270px) { .mp .mp-menu .r4 { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) { .mp .mp-menu .r4 { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } }
+
+/* znaczek przy automacie: ptaszek = potwierdzony przyjazd, pytajnik = prognoza */
+i.znk { display: inline-block; position: relative; box-sizing: border-box; width: 13px; height: 13px; margin: 0 1px 0 5px; border: 1px solid #fff; border-radius: 50%; vertical-align: .02em; font-style: normal; flex: none; }
+i.znk.tak { background: #1f8a3b; } i.znk.tak::after { content: ""; position: absolute; left: 3.4px; top: .8px; width: 3.6px; height: 6.6px; box-sizing: border-box; border: solid #fff; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
+i.znk.nie { background: #ffdc1f; } i.znk.nie::after { content: "?"; position: absolute; inset: 0; font: 700 9.5px/11px Arial, Roboto, sans-serif; text-align: center; color: #14262b; }
+.mp-card .vb i.znk { vertical-align: .06em; }
+.mp g.znk { pointer-events: none; } .mp g.znk circle { fill: #1f8a3b; stroke: #fff; stroke-width: 1.8; } .mp g.znk path { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .mp g.znk.nie circle { fill: #ffdc1f; stroke: #071a1f; } .mp g.znk.nie path { stroke: #071a1f; stroke-width: 2.6; }
+.mp .lb text.n.pr { fill: #ffdc1f; }
+.mp-zn { position: absolute; left: 10px; bottom: 8px; margin: 0; font-size: 11px; line-height: 1.2; color: var(--ms); pointer-events: none; } .mp-zn i.znk { margin: 0 4px 0 0; vertical-align: -.2em; } .mp-zn i.znk + i.znk, .mp-zn i.znk.nie { margin-left: 12px; }
