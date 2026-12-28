@@ -30,7 +30,7 @@
     try { const w = await V.wersje(); if (w[progNazwa] && w[progNazwa] !== progVer) stary = true; } catch (e) { /* za chwilę */ }
     return stary;
   }
-  const PLAN_STAT = 3;   // ta sama liczba co STAT w plan.js
+  const PLAN_STAT = 4;   // ta sama liczba co STAT w plan.js
   function planStan() {
     const g = V.znana('pliki/grex'); if (!g) return null;
     const w = {}; for (const n of ['grex', 'dodatek', 'pamiec', 'dodatek_a']) w[n] = (V.znana('pliki/' + n) || {}).ver; const z = V.zrodla(w).join('|'), p = V.znana('pliki/plan'), m = p && p.dane.meta, d = Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date())) / 864e5;
@@ -58,6 +58,14 @@
       if (!zajete && (document.hidden || Date.now() - ruch > 3e5)) { try { sessionStorage.setItem('ven-odsw', String(Date.now())); } catch (e) { /* bez pamięci */ } location.reload(); } else if (!zajete) info('Jest nowa wersja narzędzia.', 0, ['Odśwież', () => location.reload()]);
     } catch (e) { /* za chwilę */ }
   }
+  // zakładka „Zgody”: telefony wspólnego konta serwisantów (tabela telefony; dane dostaje tylko telefon ze zgodą – pilnuje tego baza)
+  const tel = async (f) => { const r = await f(V.sb.from('telefony')); if (r.error) throw r.error; return r.data; }, bezProby = () => { if (proba) throw new Error('Wersja próbna niczego nie zapisuje.'); };
+  const telefony = {
+    adres: new URL('serwis/', location.href.split(/[?#]/)[0]).href,
+    lista: () => tel(t => t.select('id,osoba,opis,zgoda,zgloszony,ostatnio').order('zgloszony', { ascending: false }).limit(1000)),
+    zgoda: async (id, tak) => { bezProby(); return tel(t => t.update({ zgoda: tak }).eq('id', id)); },
+    usun: async (id) => { bezProby(); return tel(t => t.delete().eq('id', id)); }
+  };
   async function otworz(k) {
     const w = await V.wersje(); if (!w.narzedzie || location.hash === '#aktualizacja') { if (k.admin) { V.ekran('start'); return; } if (!w.narzedzie) { V.info('Narzędzie nie jest jeszcze gotowe.', true); return; } }
     // wersja próbna programu (tylko admin, adres z ?proba=1): do sprawdzenia zmiany, zanim trafi do wszystkich. Niczego nie zapisuje i nie wgrywa.
@@ -65,7 +73,7 @@
     const html = await V.zasob(progNazwa, progVer), stare = window.fetch.bind(window);
     // wbudowane pliki narzędzia (dodatki/…) są w bazie, za logowaniem
     window.fetch = async (u, o) => { const m = /^dodatki\/([\w.]+)/.exec(typeof u === 'string' ? u : ''); if (!m) return stare(u, o); try { return new Response(await V.zasob('dodatki/' + m[1], w['dodatki/' + m[1]])); } catch (e) { return new Response('', { status: 404 }); } };
-    window.claude = { use: async (n) => n === 'db' ? V.db : n === 'user' ? { canEdit: async () => k.wgrywa && !proba } : n === 'pytania' ? V.pytania : n === 'downloads' ? V.pobierz : null };
+    window.claude = { use: async (n) => n === 'db' ? V.db : n === 'user' ? { canEdit: async () => k.wgrywa && !proba, canAnn: async () => k.ogloszenia && !proba } : n === 'pytania' ? V.pytania : n === 'downloads' ? V.pobierz : n === 'telefony' && k.wgrywa ? telefony : null };
     // wygląd: arkusz z numerem wersji i motyw (ciemny / jasny) ustawiony od razu, bez mignięcia
     const motyw = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', strona = html.replace('href="narzedzie.css"', 'href="narzedzie.css?v=' + moja + '"').replace('<html lang="pl">', '<html lang="pl" data-theme="' + motyw + '">');
     document.open(); document.write(strona); document.close();

@@ -1,7 +1,7 @@
 // Gotowy plan dla mapy: na 10 dni naprzód, dla każdego automatu przejazdy z trasą i godzinami. Liczy go narzędzie (plan.html w tle), mapa tylko rysuje.
 (function () {
   'use strict';
-  const DAY = 1440, DNI = 10, WER = 1, STAT = 3, VM = window.VenMapa;   // STAT: podnieść, gdy zmieni się liczenie statystyk miesiąca (plan policzy się od nowa)
+  const DAY = 1440, DNI = 10, WER = 1, STAT = 4, VM = window.VenMapa;   // STAT: podnieść, gdy zmieni się liczenie statystyk miesiąca (plan policzy się od nowa)
   // mniej punktów: pomijany jest punkt, jeśli bez niego pociąg w żadnej chwili nie przesunie się o więcej niż tol
   function uprosc(P, tol, stale, czas) {
     const zost = new Uint8Array(P.length); zost[0] = zost[P.length - 1] = 1; for (const i of stale) zost[i] = 1;

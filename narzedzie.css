@@ -109,6 +109,10 @@ p.empty { margin: 10px 0 0; }
 .ann-list .meta { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
 .ann-list .del { position: absolute; top: 5px; right: -6px; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer; }
 .ann-list .del:hover { color: var(--down); background: var(--down-bg); }
+.ann-list li.ed { padding-right: 52px; } .ann-list .edy { right: 22px; }
+.zg { list-style: none; margin: 0; padding: 0 !important; display: block !important; } .zg li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; max-width: none !important; padding: 10px 0; border-top: 1px solid var(--line); }
+.zg-o { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; } .zg-o b { font-size: 17px; } .zg-o small { display: block; color: var(--muted); font-size: 13px; } .zg-b { display: flex; flex-wrap: wrap; gap: 8px; }
+.zg-b button { height: 40px; padding: 0 16px; border: 0; border-radius: 8px; font: 700 15px var(--font-body); cursor: pointer; } .zg-m { background: var(--btn); color: var(--ink); } .zg-pewny { background: var(--down); color: #fff; }
 .ann-form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 12px 10px; }
 .ann-form textarea { grid-column: 1 / -1; border: 1px solid var(--line2); border-radius: 6px; padding: 7px 9px; background: var(--paper); resize: vertical; font-size: 14px; }
 .ann-until { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 13px; }

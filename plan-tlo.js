@@ -26,6 +26,8 @@
     // krótka przerwa między dniami, żeby narzędzie się nie zacinało
     const o = await window.VenPlan.zrob(D, dz, () => V.spij(60), await historia(dz)), b64 = V.gz(JSON.stringify(o));
     if (await aktualny(z, dz)) return 'jest';
+    // zestawienie dla telefonów serwisantów (strona serwis/), przed planem: gdy plan jest aktualny, ono też
+    try { await V.db.doc('czesci/serwis').set(window.VenSerwis.zrob(D, dz)); } catch (e) { console.warn('zestawienie dla serwisantów', e); }
     const ver = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), N = 180000, n = Math.ceil(b64.length / N);
     for (let i = 0; i < n; i++) await V.db.doc('czesci/plan_' + ver + '_' + i).set({ d: b64.slice(i * N, (i + 1) * N) });
     await V.db.doc('pliki/plan').set({ ver, parts: n, uploadedAt: Date.now(), meta: { wer: window.VenPlan.WER, stat: window.VenPlan.STAT, zrodla: z, od: dz, do: dz + window.VenPlan.DNI - 1, bajty: b64.length } });
