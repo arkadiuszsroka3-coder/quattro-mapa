@@ -1,14 +1,9 @@
-// Gotowe zestawienie dla telefonów serwisantów (strona serwis/): postoje, nocowania i kursy automatów Quattro od wczoraj do 9 dni naprzód.
-// Liczy je narzędzie razem z planem mapy (plan-tlo.js), tym samym silnikiem co zakładki VEN i Lokalizacje. Telefon tylko pokazuje.
-// Celowo nie ma tu: Ledatela, źródeł informacji, trafności, obiegów ani niczego z plików PKP poza samymi godzinami i pociągami.
 (function () {
   'use strict';
   const DAY = 1440, WER = 1, PRZOD = 9;
-  // miasta z serwisantem – są na liście zawsze, także gdy akurat nic w nich nie stoi (jak w narzędziu)
   const MIASTA = ['Kraków', 'Warszawa', 'Łódź', 'Wrocław', 'Gdynia', 'Hel', 'Szczecin', 'Świnoujście', 'Kołobrzeg', 'Olsztyn', 'Białystok', 'Suwałki', 'Zielona Góra', 'Poznań', 'Lublin', 'Przemyśl', 'Piła', 'Bydgoszcz'];
-  // jednostki, które od dawna stoją u producenta, a ostatni wpis mają gdzie indziej (VEN 150: decyzja użytkownika z 27.12.2026); znika samo po pierwszym nowym kursie
   const PRODUCENT = { 150: { po: '2026-12-28', miasto: 'Bydgoszcz', stacja: 'zakład PESA' } };
-  const poc = (s) => String(s || '').replace(/\s*\(p[a-z]?\d{1,3}\)/gi, '').trim();   // „(px55)” – oznaczenie grupy, serwisantowi niepotrzebne
+  const poc = (s) => String(s || '').replace(/\s*\(p[a-z]?\d{1,3}\)/gi, '').trim();
   function zrob(D, dz) {
     const E = D.E, DB = D.przelicz(dz), S = [], M = new Map(), T = (s) => { if (s === null || s === undefined || s === '') return -1; let i = M.get(s); if (i === undefined) { i = S.push(s) - 1; M.set(s, i); } return i; };
     const od = (dz - 2) * DAY, dok = (dz + PRZOD + 1) * DAY + 120, W = {}, ile = {};

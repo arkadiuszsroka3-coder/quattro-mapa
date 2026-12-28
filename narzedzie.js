@@ -62,7 +62,8 @@
   const tel = async (f) => { const r = await f(V.sb.from('telefony')); if (r.error) throw r.error; return r.data; }, bezProby = () => { if (proba) throw new Error('Wersja próbna niczego nie zapisuje.'); };
   const telefony = {
     adres: new URL('serwis/', location.href.split(/[?#]/)[0]).href,
-    lista: () => tel(t => t.select('id,osoba,opis,zgoda,zgloszony,ostatnio').order('zgloszony', { ascending: false }).limit(1000)),
+    lista: async () => { const d = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date()); return (await tel(t => t.select('id,osoba,opis,zgoda,zgloszony,ostatnio,dzien,dzis').order('zgloszony', { ascending: false }).limit(1000))).map(x => Object.assign({}, x, x.zgoda && x.dzis ? { opis: [x.opis, 'zapytań dziś: ' + (x.dzien === d ? x.dzis : 0)].filter(Boolean).join(' · ') } : {})); },
+    haslo: async () => { bezProby(); const r = await V.sb.rpc('serwis_haslo'); if (r.error) throw r.error; return r.data; },
     zgoda: async (id, tak) => { bezProby(); return tel(t => t.update({ zgoda: tak }).eq('id', id)); },
     usun: async (id) => { bezProby(); return tel(t => t.delete().eq('id', id)); }
   };
@@ -73,7 +74,7 @@
     const html = await V.zasob(progNazwa, progVer), stare = window.fetch.bind(window);
     // wbudowane pliki narzędzia (dodatki/…) są w bazie, za logowaniem
     window.fetch = async (u, o) => { const m = /^dodatki\/([\w.]+)/.exec(typeof u === 'string' ? u : ''); if (!m) return stare(u, o); try { return new Response(await V.zasob('dodatki/' + m[1], w['dodatki/' + m[1]])); } catch (e) { return new Response('', { status: 404 }); } };
-    window.claude = { use: async (n) => n === 'db' ? V.db : n === 'user' ? { canEdit: async () => k.wgrywa && !proba, canAnn: async () => k.ogloszenia && !proba } : n === 'pytania' ? V.pytania : n === 'downloads' ? V.pobierz : n === 'telefony' && k.wgrywa ? telefony : null };
+    window.claude = { use: async (n) => n === 'db' ? V.db : n === 'user' ? { canEdit: async () => k.wgrywa && !proba, canAnn: async () => k.ogloszenia && !proba } : n === 'pytania' ? V.pytania : n === 'downloads' ? V.pobierz : n === 'telefony' && k.wgrywa ? (k.admin ? telefony : Object.assign({}, telefony, { haslo: null })) : null };
     // wygląd: arkusz z numerem wersji i motyw (ciemny / jasny) ustawiony od razu, bez mignięcia
     const motyw = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', strona = html.replace('href="narzedzie.css"', 'href="narzedzie.css?v=' + moja + '"').replace('<html lang="pl">', '<html lang="pl" data-theme="' + motyw + '">');
     document.open(); document.write(strona); document.close();
