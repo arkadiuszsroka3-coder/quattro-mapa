@@ -437,6 +437,18 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
   }
   const odm = (n, a, b, c) => n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c;
   const MC = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+  // serwis (tylko Quattro): miasta z serwisantami i magazynem, a przy nich automaty, które dziś tam będą (v), i te, które mają tam dziś co najmniej 2,5 h postoju (o)
+  function serwis(D) {
+    const Z = H.plan && H.plan.fir; if (!Z || D.f === 'l' || !Z.pr.length) return null; const d0 = D.day * 1440, d1 = d0 + 1440, m = new Map(), daj = (c) => m.get(c) || m.set(c, { c, s: [], mag: Z.mag.indexOf(c) >= 0, v: [], o: [] }).get(c); let n = 0;
+    for (const [os, c] of Z.pr) daj(c).s.push(os); for (const c of Z.mag) daj(c);
+    for (const a of D.akt) {
+      if (H.E.firmOf(a.v) !== 'Q') continue; n++;
+      a.tl.forEach((x, i) => { const nx = a.tl[i + 1]; if (x.arrAbs >= d1 || (nx && nx.depAbs <= d0)) return; const c = miejsce(x.to); if (!c) return; const o = daj(c); if (o.v.indexOf(a.v) < 0) o.v.push(a.v); if (Math.min(d1, nx ? nx.depAbs : d1) - Math.max(d0, x.arrAbs) >= 150 && o.o.indexOf(a.v) < 0) o.o.push(a.v); });
+    }
+    const M = [...m.values()], ile = (f, p) => { const S = new Set(); for (const o of M) if (f(o)) o[p || 'v'].forEach(v => S.add(v)); return S.size; };
+    return { Z, n, M, ile, na: M.filter(o => o.s.length && o.v.length).map(o => [o, o.v.length / o.s.length]).sort((a, b) => b[1] - a[1]) };
+  }
+  const STAN = [['j', 'Jeżdżą'], ['s', 'Stoją, brak wpisów'], ['n', 'W naprawie'], ['w', 'Wyłączone'], ['p', 'U producenta']], jedno = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
   function statLicz(D, now) {
     const L = [], d0 = D.day * 1440, d1 = d0 + 1440, poc = new Map(), ruch = new Array(24).fill(0); const rek = [], stac = new Map(); let km = 0, kmD = 0;
     for (const a of D.akt) {
@@ -494,6 +506,11 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
     }
     const S5 = [...stac].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pl'));
     if (S5.length) L.push(['Najwięcej automatów obsługuje dziś', lista(S5.map(q => [esc(q[0]), q[1]]), 5), 'nocowania, postoje i przystanki do północy', 'l']);
+    // z listy pracowników i z GREX-a (29.12.2026, życzenie użytkownika)
+    const SW = serwis(D), wier = (l) => l.map(q => '<div><span>' + q[0] + '</span><u><i style="width:' + (100 * q[1] / Math.max(...l.map(z => z[1]))).toFixed(1) + '%"></i></u><b>' + q[2] + '</b></div>').join('');
+    if (SW && SW.na.length > 2) { const t = SW.na[0][0]; L.push(['Automaty dziś na jednego serwisanta', wier(SW.na.slice(0, 8).map(q => [esc(q[0].c), q[1], jedno(q[1])])), esc(t.c) + ': ' + t.v.length + ' ' + odm(t.v.length, 'automat', 'automaty', 'automatów') + ' i ' + t.s.length + ' ' + odm(t.s.length, 'serwisant', 'serwisanci', 'serwisantów'), 'l']); }
+    const FL = H.plan.fir && D.f !== 'l' && H.plan.fir;
+    if (FL && FL.fl.length) { const w = FL.g.reduce((a, b) => a + b, 0), l = STAN.map(([k, n]) => { const i = k === 'j' ? w - FL.fl.length : FL.fl.filter(q => q[1] === k).length; return [n, i, i]; }).filter(q => q[1]); L.push(['Wszystkie automaty Quattro: ' + w, wier(l), 'stan na dziś według GREX-a', 'l sz']); }
     return L;
   }
   function statystyki(st, now) {
@@ -601,6 +618,52 @@ const pn = nazwaP(o.x), pc = o.x.tech ? 'przejazd techniczny' : (nrP(o.x) + ' ' 
       for (const a of A) for (const x of a.tl) { if (x.tech) continue; if (x.arrAbs > now && miejsce(x.to) === c && (!p || x.arrAbs < p[0].arrAbs)) p = [x, a.v]; if (x.depAbs > now && miejsce(x.from) === c && (!o || x.depAbs < o[0].depAbs)) o = [x, a.v]; }
       return [esc(c) + ' – wylosowane miasto', op([['dziś', q[1] + ' ' + aut(q[1]) + ' (' + pr(q[1], n) + ')'], ['teraz stoi', tu.length ? V(tu.slice(0, 4)) + (tu.length > 4 ? ' i ' + (tu.length - 4) + ' inne' : '') : 'żaden']].concat(p ? [['przyjedzie', when(p[0].arrAbs, now) + ' ' + V([p[1]]) + ', ' + krP(p[0])]] : [], o ? [['odjedzie', when(o[0].depAbs, now) + ' ' + V([o[1]]) + ' → ' + esc(m1(o[0].to))]] : []).concat(Mi.get(c) ? [[MCN[MC.indexOf(nm)], tys(Mi.get(c)) + ' ' + odm(Mi.get(c), 'przyjazd', 'przyjazdy', 'przyjazdów')]] : [])), '', 'l op'];
     };
+    // firma: serwisanci, magazyny, cała flota i historia GREX-a (29.12.2026, życzenie użytkownika). Tylko Quattro; policzone razem z planem (plan.js: firma)
+    const SW = serwis(D), Z = F !== 'l' && H.plan.fir;
+    if (Z) {
+      const tyt = (s) => esc(s.replace(/(^|[\s.-])(\p{L})/gu, (a, b, c) => b + c.toUpperCase())), AQ = A.filter(a => H.E.firmOf(a.v) === 'Q'), sQ = stoi.filter(a => H.E.firmOf(a.v) === 'Q'), sr = (k) => k + ' ' + odm(k, 'serwisant', 'serwisanci', 'serwisantów'), dR = (d) => H.E.dayLabel(d) + '.' + new Date(d * 864e5).getUTCFullYear(), il = (k) => k + ' ' + aut(k), ilB = (k) => '<b>' + k + '</b> ' + aut(k), wys = (l, ile) => l.slice(0, ile).map(esc).join(', ') + (l.length > ile ? ' i ' + (l.length - ile) + ' inne' : '');
+      if (SW && AQ.length) {
+        const zS = (o) => o.s.length > 0, zM = (o) => o.mag && zS(o), mS = new Set(SW.M.filter(zS).map(o => o.c)), ek = SW.M.filter(zS).sort((a, b) => b.s.length - a.s.length);
+        Object.assign(K, {
+          s_los: () => {
+            const [os, c] = traf(Z.pr), o = SW.M.find(q => q.c === c), tu = sQ.filter(a => a.g.c === c).map(a => a.v); let p = null; for (const a of AQ) for (const x of a.tl) if (!x.tech && x.arrAbs > now && miejsce(x.to) === c && (!p || x.arrAbs < p[0].arrAbs)) p = [x, a.v];
+            return ['Wylosowany serwisant', op([['kto', esc(os)], ['miasto', esc(c) + (o.mag ? ', jest magazyn' : '')], ['dziś tam', o.v.length ? il(o.v.length) + (o.s.length > 1 ? ' na ' + o.s.length + ' ' + odm(o.s.length, 'osobę', 'osoby', 'osób') : ', jest tam sam') : 'żaden automat'], ['teraz stoi', tu.length ? V(tu.slice(0, 4)) + (tu.length > 4 ? ' i ' + (tu.length - 4) + ' inne' : '') : 'żaden']].concat(p ? [['przyjedzie', when(p[0].arrAbs, now) + ' ' + V([p[1]]) + ', ' + krP(p[0])]] : [])), '', 'l op'];
+          },
+          s_zasieg: () => { const k = SW.ile(zS); return ['Serwisant na miejscu', '<b>' + pr(k, SW.n) + '</b>', k + ' z ' + SW.n + ' automatów będzie dziś w mieście, w którym mamy serwisanta']; },
+          s_magazyn: () => { const k = SW.ile(zM, 'o'); return ['Dziś do naprawy z częściami', ilB(k), 'tyle ma dziś co najmniej 2,5 h postoju w mieście z magazynem i serwisantem']; },
+          s_okna: () => { const l = SW.M.filter(o => zM(o) && o.o.length).sort((a, b) => b.o.length - a.o.length); return l.length > 2 && ['Dziś stoją min. 2,5 h przy magazynie', li(l.map(o => [esc(o.c), o.o.length, o.o.length]), 8), 'automaty w miastach z magazynem części', 'l']; },
+          s_teraz: () => { const l = sQ.filter(a => mS.has(a.g.c)); return sQ.length > 0 && ['Pod ręką serwisanta', '<b>' + l.length + '</b> z ' + sQ.length, 'automatów, które teraz stoją, jest w mieście z serwisantem']; },
+          s_bez: () => { const l = SW.M.filter(o => !zS(o) && o.v.length).sort((a, b) => b.v.length - a.v.length); return l.length > 2 && ['Bez serwisanta na miejscu', li(l.map(o => [esc(o.c), o.v.length, o.v.length]), 8), 'tyle automatów będzie dziś w mieście, do którego trzeba dojechać', 'l']; },
+          s_ekipa: () => ['Ekipa serwisowa', '<b>' + sr(Z.pr.length).replace(' ', '</b> '), 'w ' + ek.length + ' miastach, najwięcej: ' + esc(ek[0].c) + ' (' + ek[0].s.length + '); ' + ul(Z.g.reduce((a, b) => a + b, 0) / Z.pr.length) + ' automatu na osobę'],
+          s_miasta: () => ek.length > 3 && ['Ilu mamy serwisantów', li(ek.map(o => [esc(o.c), o.s.length, o.s.length]), 8), 'razem ' + sr(Z.pr.length) + ' w ' + ek.length + ' miastach', 'l'],
+          s_sami: () => { const l = SW.M.filter(o => o.s.length === 1 && o.v.length).sort((a, b) => b.v.length - a.v.length); return l.length > 2 && ['Sami w swoim mieście', li(l.map(o => [esc(o.s[0]), o.v.length, esc(o.c) + ' ' + o.v.length]), 8), 'jedyny serwisant w mieście i ile automatów będzie tam dziś', 'l']; },
+          s_imiona: () => { const m = new Map(); for (const [os] of Z.pr) { const i = os.split(' ')[0]; m.set(i, (m.get(i) || 0) + 1); } const l = [...m].filter(q => q[1] > 1).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pl')); return l.length > 2 && ['Najczęstsze imiona serwisantów', li(l.map(q => [esc(q[0]), q[1], q[1]]), 6), 'wśród ' + Z.pr.length + ' osób', 'l']; },
+        });
+      }
+      const G = Z.h, wF = Z.g.reduce((a, b) => a + b, 0);
+      Object.assign(K, {
+        g_grupy: () => { const n = Z.g.map((w, i) => [['Pilotaż', 'REMTRAK', 'Rozszerzenie'][i], w, w - Z.fl.filter(q => window.VenPlan.grupa(q[0]) === i).length]).filter(q => q[1]); return n.length === 3 && ['Grupy automatów: ile dziś jeździ', li(n.map(q => [q[0], q[2] / q[1], q[2] + ' z ' + q[1]]).sort((a, b) => b[1] - a[1]), 3, 1), 'razem ' + (wF - Z.fl.length) + ' z ' + wF, 'l']; },
+        g_dlugo: () => { const l = Z.fl.filter(q => q[1] !== 'p' && q[3] !== null && D.day - q[3] > 1).sort((a, b) => a[3] - b[3]); return l.length > 2 && ['Najdłużej bez wpisu w GREX-ie', li(l.map(q => [V([q[0]]) + (q[2] ? ', ' + esc(q[2]) : ''), D.day - q[3], (D.day - q[3]) + ' dni']), 8), 'ostatnie miejsce i ile dni temu był wpis', 'l sz']; },
+      });
+      if (Z.tr) K.g_traf = () => ['Trafność prognoz', '<b>' + Math.floor(100 * Z.tr[1] / Z.tr[0]) + '%</b>', 'pierwszy pociąg dnia trafiony ' + Z.tr[1] + ' razy na ' + Z.tr[0] + ', ostatnie 7 dni'];
+      if (Z.pt && Z.pt[0] > 20) K.g_pt = () => ['Potwierdzone przyjazdy', '<b>' + (Math.floor(1000 * Z.pt[1] / Z.pt[0]) / 10).toLocaleString('pl-PL') + '%</b>', 'tyle się sprawdziło w ostatnich 14 dniach (' + Z.pt[1] + ' z ' + Z.pt[0] + ')'];
+      if (G) {
+        const odP = 'od ' + dR(G.od);
+        Object.assign(K, {
+          g_razem: () => ['Od pierwszego automatu', '<b>' + okr(G.n) + '</b> kursów', 'zrobiły automaty Quattro ' + odP + ', w ' + G.poc + ' różnych pociągach'],
+          g_kursy: () => ['Najwięcej kursów od początku', li(G.k.map(q => [V([q[0]]), q[1], tys(q[1])]), 8), 'liczone od dnia odbioru automatu', 'l'],
+          g_pilni: () => G.d.length > 2 && ['Najmniej wolnych dni od odbioru', li(G.d.map(q => [V([q[0]]), q[2] / q[3], pr(q[2], q[3])]), 8, 1), 'w ilu procentach dni automat był w trasie', 'l'],
+          g_seria: () => G.s.length > 2 && ['Najdłużej bez dnia przerwy', li(G.s.map(q => [V([q[0]]), q[1], q[1] + ' dni']), 8), V([G.s[0][0]]) + ': ' + dR(G.s[0][2]) + (G.s[0][3] === G.do ? ' i jeździ dalej' : '–' + dR(G.s[0][3])), 'l'],
+          g_poc: () => ['Najwięcej kursów z automatem', li(G.p.map(q => [tyt(q[0]), q[1], tys(q[1])]), 8), 'pociągi ' + odP + ', w obie strony razem', 'l'],
+          g_poc_los: () => { const q = traf(G.p); return [tyt(q[0]) + ': ile różnych automatów', ilB(q[2]), 'tyle różnych jechało tym pociągiem ' + odP + ', razem ' + tys(q[1]) + ' ' + odm(q[1], 'kurs', 'kursy', 'kursów')]; },
+          g_miasta: () => ['Najwięcej przyjazdów od początku', li(G.m.map(q => [esc(q[0]), q[1], tys(q[1])]), 8), 'automaty Quattro ' + odP, 'l'],
+          g_rekord: () => ['Rekordowy dzień', ilB(G.r[1]), 'najwięcej Quattro w trasie jednego dnia: ' + H.E.dowLabel(G.r[0]) + ' ' + dR(G.r[0])],
+        });
+        if (G.pl) K.g_pliki = () => ['GREX w tym miesiącu', '<b>' + G.pl[0] + '</b> ' + odm(G.pl[0], 'plik', 'pliki', 'plików'), 'wgrywane od ' + H.E.dayLabel(G.pl[1]) + '; ostatni pobrany ' + H.E.dayLabel(Math.floor(H.state.DB.exportAbs / 1440)) + ' o ' + clk(H.state.DB.exportAbs)];
+        if (G.rok.n > 0) K.g_rok = () => { const r = AQ.length - G.rok.n; return ['Rok temu, ' + dR(G.rok.d), ilB(G.rok.n), 'tyle Quattro było wtedy w trasie; dziś ' + AQ.length + (r ? ', czyli o ' + Math.abs(r) + (r > 0 ? ' więcej' : ' mniej') : ', tyle samo')]; };
+        if (G.rok.l.length) K.g_rok_ven = () => { const q = traf(G.rok.l), a = AQ.find(z => z.v === q[0]), x = a && (a.g && a.g.t !== 's' ? krP(a.g.run) : a.g ? 'stoi, ' + esc(a.g.c) : ''); return ['Rok temu tego dnia', op([['automat', V([q[0]])], ['data', H.E.dowLabel(G.rok.d) + ' ' + dR(G.rok.d)], ['pociąg', tyt(q[1])], ['trasa', esc(q[2]) + ' → ' + esc(q[3])]].concat(x ? [['a teraz', x]] : [])), '', 'l op']; };
+      }
+    }
     return K;
   }
   function trasa() {

@@ -1,7 +1,7 @@
 // Gotowy plan dla mapy: na 10 dni naprzód, dla każdego automatu przejazdy z trasą i godzinami. Liczy go narzędzie (plan.html w tle), mapa tylko rysuje.
 (function () {
   'use strict';
-  const DAY = 1440, DNI = 10, WER = 1, STAT = 5, VM = window.VenMapa;   // STAT: podnieść, gdy zmieni się liczenie statystyk miesiąca (plan policzy się od nowa)
+  const DAY = 1440, DNI = 10, WER = 1, STAT = 6, VM = window.VenMapa;   // STAT: podnieść, gdy zmieni się liczenie statystyk miesiąca (plan policzy się od nowa)
   // mniej punktów: pomijany jest punkt, jeśli bez niego pociąg w żadnej chwili nie przesunie się o więcej niż tol
   function uprosc(P, tol, stale, czas) {
     const zost = new Uint8Array(P.length); zost[0] = zost[P.length - 1] = 1; for (const i of stale) zost[i] = 1;
@@ -61,8 +61,24 @@
     const top = (f) => L.filter(q => E.firmOf(q[0]) === f && q[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5); miesiac.pom = pom; miesiac.wsz = L;
     return { od, do: Math.round(Date.parse(H.do) / 864e5), q: top('Q'), l: top('L'), x: ciekawe(C, L, E.firmOf) };
   }
-  async function zrob(D, dzis, oddech, hist) {
-    const W = window.VenMapaWidok, M = VM.create(D.siec), E = D.E, S = [], Sm = new Map(), R = [], Rm = new Map(), miej = {}, dni = {}, etyk = {}; let exp = null, mies = null;
+  // firma: serwisanci, magazyny, cała flota Quattro i historia GREX-a do statystyk i ciekawostek na mapie. Mapa i telewizor dostają gotowe wyniki, same tych danych nie czytają.
+  // Z: { hc: historia_ciekawe, prac: rejestr/osobowe_pracownicy, lok: rejestr/wymiana_lokalizacje, nauka: nauka/podsumowanie, pt: nauka/ptaszki }, fl: [[VEN, stan, miasto, dzień ostatniego wpisu]]
+  const grupa = (v) => { const n = +v; return n <= 15 ? 0 : n <= 29 || (n >= 75 && n <= 122) ? 1 : 2; };   // Pilotaż, REMTRAK, Rozszerzenie
+  function firma(D, M, dzis, Z, fl) {
+    if (!Z) return null; const E = D.E, dz = (s) => Math.round(Date.parse(String(s).slice(0, 10)) / 864e5), mia = (s) => { const p = M.place(s); return (p && VM.city(p)) || E.prettyCity(s); }, naj = (l, f, n) => l.slice().sort((a, b) => f(b) - f(a)).slice(0, n || 8), H = Z.hc, P = ((Z.prac && Z.prac.lista) || []).filter(p => p.aktywny);
+    const g = [0, 0, 0]; for (const q of fl) g[grupa(q[0])]++;
+    const o = { pr: P.filter(p => p.rola === 'serwisant').map(p => [[p.imie, p.nazwisko].join(' ').trim(), p.lokalizacja]), mag: ((Z.lok && Z.lok.lista) || []).filter(l => l.magazyn).map(l => l.miasto), fl: fl.filter(q => q[1] !== 'j'), g };
+    if (Z.nauka && Z.nauka.last7 && Z.nauka.last7.n) o.tr = [Z.nauka.last7.n, Z.nauka.last7.hit, Z.nauka.last7.plan];
+    if (Z.pt && Z.pt.log) { const l = Z.pt.log.filter(q => q[0] > dzis - 14); o.pt = [l.reduce((s, q) => s + q[1], 0), l.reduce((s, q) => s + q[2], 0)]; }
+    if (H && H.n) {
+      const m = new Map(); for (const [s, n] of H.m) { const c = mia(s); m.set(c, (m.get(c) || 0) + n); } const V = H.v.map(q => [q[0], q[1], q[2], dz(H.do) - dz(q[3]) + 1]);   // VEN, kursy, dni w trasie, dni od odbioru
+      o.h = { od: dz(H.od), do: dz(H.do), n: H.n, poc: H.poc, k: naj(V, q => q[1]), d: naj(V.filter(q => q[3] >= 100), q => q[2] / q[3]), s: H.s.map(q => [q[0], q[1], dz(q[2]), dz(q[3])]), p: H.p.map(q => [q[0].toLowerCase(), q[1], q[2]]), m: naj([...m], q => q[1]), r: [dz(H.r[0]), H.r[1]],
+        rok: { d: dz(H.rok.d), n: H.rok.n, l: (H.rok.l || []).map(q => [q[0], q[1].toLowerCase(), mia(q[2]), mia(q[3])]).filter(q => q[2] !== q[3]) }, pl: H.pl && H.pl[0] ? [H.pl[0], dz(H.pl[1])] : null };
+    }
+    return o;
+  }
+  async function zrob(D, dzis, oddech, hist, firm) {
+    const W = window.VenMapaWidok, M = VM.create(D.siec), E = D.E, S = [], Sm = new Map(), R = [], Rm = new Map(), miej = {}, dni = {}, etyk = {}; let exp = null, mies = null; const fl = [];
     for (let day = dzis; day < dzis + DNI; day++) {
       if (oddech) await oddech();
       const DB = D.przelicz(day), dl = { q: E.allQuattroVens(DB), l: E.allLedatelVens(DB) }, akt = []; if (exp === null) { exp = DB.exportAbs; try { mies = miesiac(D, M, DB, hist); } catch (e) { console.warn('statystyki miesiąca', e); } }
@@ -76,6 +92,7 @@
       };
       for (const v of dl.q.concat(dl.l)) {
         let r = null; try { r = E.analyzeVen(DB, v, day); } catch (e) { console.warn('VEN ' + v, e); } etyk[v] = E.venLabel(DB, v);
+        if (day === dzis && E.firmOf(v) === 'Q') { const s = r && r.status, g = r && (r.gaps || []).find(q => q.open), la = r && r.lastActual; fl.push([v, s === 'jezdzi' ? 'j' : s === 'wylaczony' ? 'w' : s === 'stoi' ? (r.repair ? r.repair.producent ? 'p' : 'n' : 's') : 'b', g ? g.cityPretty : '', la ? la.day : null]); }
         if (!(r && r.status === 'jezdzi' && r.timeline.length)) continue;
         const tl = r.timeline.filter(x => x.depAbs !== null && x.arrAbs !== null), od = day * DAY - 90, dok = (day + 1) * DAY + 5; if (!tl.length) { akt.push([v, []]); continue; }
         // tylko to, co potrzebne tego dnia: bieżące, ostatni przed i pierwszy po
@@ -87,7 +104,8 @@
     // lekka sieć do narysowania: te same linie z mniejszą liczbą punktów
     const g = [], b = []; M.ed.forEach((e, i) => { const P = M.pts[i]; (e[3] >= 95 ? g : b).push(uprosc(P, 1.2, [], false).flatMap(q => [z1(P[q][0]), z1(P[q][1])])); });
     const pk = {}; for (const c of new Set(W.MIASTA.concat(Object.values(miej).filter(Boolean)))) { const p = W.punktM(M, c); if (p) pk[c] = [z1(p[0]), z1(p[1])]; }
-    return { wer: WER, exp, mies, tydz: (hist && hist.tydz) || null, dni, R, S, miej, etyk, pk, siec: { g, b, pl: D.siec.pl } };
+    let fir = null; try { fir = firma(D, M, dzis, firm, fl); } catch (e) { console.warn('ciekawostki o firmie', e); }
+    return { wer: WER, exp, mies, tydz: (hist && hist.tydz) || null, fir, dni, R, S, miej, etyk, pk, siec: { g, b, pl: D.siec.pl } };
   }
   // rozpakowanie na mapie: te same nazwy pól, jakich używa rysowanie
   function czytaj(o) {
@@ -100,7 +118,7 @@
       firmOf: (v) => /^F/i.test(String(v)) ? 'L' : 'Q', venLabel: (d, v) => o.etyk[v] || 'VEN ' + v, prettyStation: (s) => s, prettyCity: (s) => o.etyk['#' + s] || s };
     const par = (a) => { const p = []; for (let i = 0; i < a.length; i += 2) p.push([a[i], a[i + 1]]); return p; }, st = {}, nd = []; for (const c in o.pk) { st[c] = nd.length; nd.push(o.pk[c]); }
     const M = { net: { pl: o.siec.pl }, nd, st, ed: o.siec.g.map(() => [0, 0, 0, 100]).concat(o.siec.b.map(() => [0, 0, 0, 0])), pts: o.siec.g.concat(o.siec.b).map(par), gotowe: true };
-    return { E, M, miejsce: (n) => o.miej[n] || null, dzien: (d) => { if (d !== ost) { ost = d; S = []; R = []; } const x = o.dni[d]; return x && { n: x.n, akt: x.akt.map(a => ({ v: a[0], r: null, tl: a[1].map(kurs) })) }; }, exp: o.exp, mies: o.mies || null, tydz: o.tydz || null };
+    return { E, M, miejsce: (n) => o.miej[n] || null, dzien: (d) => { if (d !== ost) { ost = d; S = []; R = []; } const x = o.dni[d]; return x && { n: x.n, akt: x.akt.map(a => ({ v: a[0], r: null, tl: a[1].map(kurs) })) }; }, exp: o.exp, mies: o.mies || null, tydz: o.tydz || null, fir: o.fir || null };
   }
-  window.VenPlan = { zrob, czytaj, WER, DNI, STAT, _mies: miesiac };
+  window.VenPlan = { zrob, czytaj, grupa, WER, DNI, STAT, _mies: miesiac };
 })();
