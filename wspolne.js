@@ -42,7 +42,7 @@
       const lista = ok(await T().select('sciezka,ver').not('sciezka', 'like', 'czesci/%').not('sciezka', 'like', 'nauka/%').limit(1000)), teraz = new Map(lista.map(x => [x.sciezka, x.ver]));
       for (const [p, v] of teraz) { const z = znane.get(p); if (!z || z.ver !== v) { const d = ok(await T().select('dane,ver').eq('sciezka', p).maybeSingle()); if (d) znane.set(p, d); } }
       for (const p of [...znane.keys()]) if (!teraz.has(p)) znane.delete(p);
-      for (const s of [...sluch]) s.daj();
+      V.wczytane = true; for (const s of [...sluch]) s.daj();
     } catch (e) { console.warn('wspólne dane', e); for (const s of [...sluch]) if (!s.byl && s.err) s.err(e); }
     wToku = false;
   }
@@ -71,6 +71,8 @@
   V.plik = async (p) => { const kind = { dodatek: 'dod', dodatek_a: 'doda', grex: 'dane', pamiec: 'pamiec', plan: 'plan' }[idOf(p)], s = await docRef(p).get(); if (!s.exists) return null; const d = s.data(); let b = '';
     for (let i = 0; i < d.parts; i++) { const c = await docRef('czesci/' + kind + '_' + d.ver + '_' + i).get(); if (!c.exists) throw new Error('Plik właśnie się zmienia'); b += c.data().d; } return { ver: d.ver, meta: d.meta || {}, uploadedAt: d.uploadedAt, json: V.ungz(b) }; };
 
+  // wersje danych, z których liczy się plan mapy: jedno małe zapytanie. Wybór serwisantów (rejestr/serwisanci_wybor) zmienia same statystyki, dlatego nie ma go w V.zrodla.
+  V.wersjeDanych = async () => { const o = {}; for (const x of ok(await T().select('sciezka,ver').in('sciezka', ['pliki/grex', 'pliki/dodatek', 'pliki/dodatek_a', 'pliki/pamiec', 'pliki/plan', 'rejestr/serwisanci_wybor']))) o[idOf(x.sciezka)] = x.ver; return o; };
   // z czego policzony jest plan mapy: GREX, Dodatek B, pamięć i (gdy jest wgrany) Dodatek A; w = nazwa → wersja
   V.zrodla = (w) => ['grex', 'dodatek', 'pamiec'].map(n => w[n] || '-').concat(w.dodatek_a ? [w.dodatek_a] : []);
 

@@ -10,7 +10,7 @@
     [/^warszaw\w* zach/, 'Warszawa Zachodnia'], [/^warszaw\w* groch/, 'Warszawa Grochów'], [/^warszaw\w* (gl|tow)/, 'Warszawa Gł.'], [/^warszaw\w* sluz/, 'Warszawa Służewiec'], [/^warszaw/, 'Warszawa Centralna'],
     [/^cmk/, 'CMK'], [/^szczecin port/, 'Szczecin Port Centralny'], [/^szczecin dabie/, 'Szczecin Dąbie'], [/^szczecin( |$)/, 'Szczecin Gł.'], [/^gdynia post/, 'Gdynia Postojowa'], [/^gdynia/, 'Gdynia Gł.'], [/^gdansk/, 'Gdańsk Gł.'],
     [/^lodz widz/, 'Łódź Widzew'], [/^lodz fabr/, 'Łódź Fabryczna'], [/^lodz choj/, 'Łódź Chojny'], [/^lodz/, 'Łódź Kaliska'], [/^poznan/, 'Poznań Gł.'], [/^wroclaw/, 'Wrocław Gł.'], [/^bydg/, 'Bydgoszcz Gł.'], [/^torun/, 'Toruń Gł.'],
-    [/^ostrow w/, 'Ostrów Wlkp.'], [/^ostrow maz/, 'Ostrów Maz.'], [/^ostrowiec/, 'Ostrowiec Św.'], [/^inowroclaw/, 'Inowrocław'], [/^zielona/, 'Zielona Góra'], [/^gorzow/, 'Gorzów Wlkp.'], [/^bielsko|^b b /, 'Bielsko-Biała'], [/^czestochowa str/, 'Częstochowa Stradom'], [/^czestochowa/, 'Częstochowa'],
+    [/^ostrow w/, 'Ostrów Wlkp.'], [/^ostrow maz/, 'Ostrów Maz.'], [/^ostrowiec sw/, 'Ostrowiec Św.'], [/^inowroclaw/, 'Inowrocław'], [/^zielona/, 'Zielona Góra'], [/^gorzow/, 'Gorzów Wlkp.'], [/^bielsko|^b b /, 'Bielsko-Biała'], [/^czestochowa str/, 'Częstochowa Stradom'], [/^czestochowa/, 'Częstochowa'],
     [/^sosnowiec dan/, 'Sosnowiec Dańdówka'], [/^sosnowiec/, 'Sosnowiec Gł.'], [/^katowice/, 'Katowice'], [/^opoczno/, 'Opoczno Płd.'], [/^opole/, 'Opole Gł.'], [/^olsztyn( |$)/, 'Olsztyn Gł.'], [/^lublin( |$)/, 'Lublin Gł.'], [/^przemysl bak/, 'Przemyśl Bakończyce'], [/^przemysl/, 'Przemyśl'], [/^mostiska/, 'Przemyśl'],
     [/^stalowa/, 'Stalowa Wola Rozwadów'], [/^wloszczowa p/, 'Włoszczowa Płn.'], [/^wloszczowa/, 'Włoszczowa'], [/^kalwaria/, 'Kalwaria Zebrz.'], [/^sucha/, 'Sucha Beskidzka'], [/^kedzierzyn/, 'Kędzierzyn-Koźle'], [/^piotrk?ow/, 'Piotrków Tryb.'], [/^tomaszow maz/, 'Tomaszów Maz.'],
     [/^skarzysko/, 'Skarżysko-Kam.'], [/^chelm wsch/, 'Chełm Wschodni'], [/^chelm/, 'Chełm'], [/^walbrzych g/, 'Wałbrzych Gł.'], [/^walbrzych/, 'Wałbrzych Miasto'], [/^jaworzyna/, 'Jaworzyna Śl.'], [/^klodzko/, 'Kłodzko Miasto'], [/^kamieniec/, 'Kamieniec Ząbk.'], [/^krynica/, 'Krynica-Zdrój'], [/^jablonowo/, 'Jabłonowo Pom.'], [/^runowo/, 'Runowo Pom.'],
@@ -32,8 +32,10 @@
       if (!f) return null;
       for (const [re, n] of ALIAS) if (re.test(f) && st[n] !== undefined) return n;
       if (byF[f]) return byF[f];
-      const w = f.split(' ')[0];
-      let hit = names.find(x => f.startsWith(x[0] + ' ')) || (w.length >= 4 && names.find(x => x[0].split(' ')[0] === w));
+      // po samym pierwszym słowie tylko wtedy, gdy drugie nie mówi czego innego (Nowy Tomyśl to nie Nowy Targ, a „Ostrowiec” między Mońkami i Grajewem to literówka: Osowiec)
+      if (/^ostrowiec/.test(f)) return null;
+      const [w, w2] = f.split(' '), zg = (q) => !q || !w2 || q.startsWith(w2) || w2.startsWith(q) || (q === 'wlkp' && /^wielkop/.test(w2)) || /^(gl|gr|gt|tow|miasto|wsch|zach|pol)/.test(w2);
+      const hit = names.find(x => f.startsWith(x[0] + ' ')) || (w.length >= 4 && names.find(x => { const q = x[0].split(' '); return q[0] === w && zg(q[1]); }));
       return hit ? hit[1] : null;
     }
     // Dijkstra po krawędziach (stan = krawędź + kierunek), koszt = czas jazdy [min]
@@ -64,6 +66,9 @@
       if (end >= 0) { res = []; for (let s = end; s >= 0; s = prev[s]) res.push(s); res.reverse(); }
       memo.set(key, res); return res;
     }
+    // tędy pociągi jeżdżą naprawdę, choć najszybsza droga po mapie wypada inaczej (a stacji po drodze nie ma w rozkładzie): Opole – Częstochowa przez Lubliniec, nie przez Strzelce Opolskie (29.12.2026)
+    const przez = {}; for (const [a, b, c] of [['Opole Gł.', 'Częstochowa Stradom', 'Lubliniec'], ['Opole Gł.', 'Częstochowa', 'Lubliniec']]) if ([a, b, c].every(n => st[n] !== undefined)) { przez[st[a] + '>' + st[b]] = st[c]; przez[st[b] + '>' + st[a]] = st[c]; }
+    const odcinek = (a, b) => { const c = przez[a + '>' + b]; if (c === undefined) return leg(a, b); const x = leg(a, c), y = leg(c, b); return x && y ? x.concat(y) : leg(a, b); };
     // trasa przez listę punktów → { p: [[x,y,min,km]…], stops: [{n,i}] }  (min = czas jazdy bez skalowania)
     function path(list, dwell) {
       const P = [], stops = []; let t = 0, km = 0;
@@ -71,7 +76,7 @@
       for (let k = 0; k < list.length; k++) {
         const n = st[list[k]];
         if (k) {
-          const L = leg(st[list[k - 1]], n); if (!L) return null;
+          const L = odcinek(st[list[k - 1]], n); if (!L) return null;
           for (const s of L) { const i = s >> 1, Q = s & 1 ? pts[i].slice().reverse() : pts[i]; for (const q of Q) add(q[0], q[1], ed[i][3]); }
         } else add(nd[n][0], nd[n][1], 60);
         const i0 = P.length - 1;
@@ -112,6 +117,18 @@
     return V;
   }
   const OBJAZD_DO = Math.floor(Date.UTC(2027, 0, 17) / 86400000);   // do 16.I.2027 pociągi jadą przez Warszawę Centralną zamiast Gdańskiej
+  // Błąd w samym rozkładzie: stacje pośrednie zapisane od tyłu (Kraków – Puławy – Radom – Kielce – Miechów – Lublin) albo stacja z innej części Polski.
+  // Sprawdzane tylko wtedy, gdy trasa jest dużo dłuższa od najkrótszej; zwykłe objazdy (Warszawa – Hajnówka – Białystok) zostają (29.12.2026).
+  const popMemo = new Map();
+  function popraw(M, l) {
+    const key = l.join('|'); if (popMemo.has(key)) return popMemo.get(key);
+    const km = (q) => { const p = M.path(q, 0); return p ? p.km : Infinity; }; let d = l.length > 2 ? km(l) : 0;
+    if (d && d < Infinity && d > 1.3 * km([l[0], l[l.length - 1]])) {
+      const r = [l[0]].concat(l.slice(1, -1).reverse(), [l[l.length - 1]]), dr = km(r); if (dr < .7 * d) { l = r; d = dr; }
+      for (let k = 1; k < l.length - 1; k++) { const o = l.slice(0, k).concat(l.slice(k + 1)), x = km(o); if (d - x > 200) { l = o; d = x; k--; } }
+    }
+    popMemo.set(key, l); return l;
+  }
   function routeList(M, dod, run) {
     const V = viaIndex(dod);
     const a = M.place(run.from), b = M.place(run.to);
@@ -126,9 +143,11 @@
       if (!best || l.length > best.length) best = l;
     }
     if (!best) { for (const k of run.keys || []) for (const o of (dod.byKey && dod.byKey[k] || [])) { const l = dod.obiegi[o.oi].trains[o.ti].stops.map(s => M.place(s.st)).filter(Boolean); if (l.length >= 2 && (!best || l.length > best.length)) best = l; } }
-    return { a, b, full: best };
+    return { a, b, full: best && popraw(M, best) };
   }
   const city = (n) => n ? n.replace(/ (Gł\.|Płaszów|Gdańska|Wschodnia|Centralna|Zachodnia|Grochów|Służewiec|Port Centralny|Postojowa|Widzew|Fabryczna|Kaliska|Chojny|Bakończyce|Dąbie)$/, '') : n;
+  // miasto wraca na listę po innych miastach (Wrocław – Jelenia Góra – Wrocław – Opole…): w rozkładzie zapisano razem dwie relacje pociągu, wagon tej pętli nie robi (29.12.2026)
+  const bezPetli = (l) => { const o = []; for (const n of l) { const c = city(n), k = o.findIndex(q => city(q) === c); if (k >= 0 && o.slice(k).some(q => city(q) !== c)) o.length = k; o.push(n); } return o; };
   const tripMemo = new Map();
   function trip(M, dod, run) {
     const key = run.key + '|' + run.from + '|' + run.to + '|' + (run.day < OBJAZD_DO ? 1 : 0) + '|' + (dod.title || '');
@@ -147,12 +166,15 @@
           if (F) {
             const pos = (n) => { const q = M.nd[M.st[n]]; let bd = 1e9, bi = -1; F.p.forEach((p, k) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < bd) { bd = d; bi = k; } }); return bd < 25 ? bi : -1; };
             const pa = i >= 0 ? F.stops[i].i : pos(a), pb = j >= 0 ? F.stops[j].i : pos(b);
-            if (pa >= 0 && pb < 0 && j < 0) l = [a].concat(full.slice(Math.max(0, i >= 0 ? i : F.stops.findIndex(s => s.i > pa))), [b]);
-            else if (pb >= 0 && pa < 0 && i < 0) l = [a].concat(F.stops.filter(s => s.i < pb).map(s => s.n), [b]);
+            // jeden koniec poza trasą pociągu: przez najbliższą mu stację z listy (Lublin – Chełm, choć pociąg jedzie z Lublina do Szczecina)
+            const blisko = (L, n) => { let bd = Infinity, bk = -1; L.forEach((s, k) => { const p = M.path([s, n], 0); if (p && p.km < bd) { bd = p.km; bk = k; } }); return bk; };
+            if (pa >= 0 && pb < 0 && j < 0) { const L = full.slice(Math.max(0, i >= 0 ? i : F.stops.findIndex(s => s.i > pa))); l = [a].concat(L.slice(0, blisko(L, b) + 1), [b]); }
+            else if (pb >= 0 && pa < 0 && i < 0) { const L = F.stops.filter(s => s.i < pb).map(s => s.n); l = [a].concat(L.slice(Math.max(0, blisko(L, a))), [b]); }
             else if (pa >= 0 && pb > pa) l = [a].concat(F.stops.filter(s => s.i > pa && s.i < pb).map(s => s.n), [b]);
           }
         }
       }
+      if (l && city(a) !== city(b)) l = [a].concat(bezPetli(l.slice(1, -1)), [b]);
       if (!l) l = [a, b];
       l = l.filter((n, i) => i === 0 || n !== l[i - 1]);
       // stacja postojowa tuż obok (np. Kraków Płaszów – Kraków Gł.) może być już na trasie: bez zawracania

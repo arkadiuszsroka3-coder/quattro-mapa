@@ -2,7 +2,6 @@
   'use strict';
   const DAY = 1440, WER = 2, PRZOD = 9;
   const MIASTA = ['Kraków', 'Warszawa', 'Łódź', 'Wrocław', 'Gdynia', 'Hel', 'Szczecin', 'Świnoujście', 'Kołobrzeg', 'Olsztyn', 'Białystok', 'Suwałki', 'Zielona Góra', 'Poznań', 'Lublin', 'Przemyśl', 'Piła', 'Bydgoszcz'];
-  const PRODUCENT = { 150: { po: '2026-12-28', miasto: 'Bydgoszcz', stacja: 'zakład PESA' } };
   const poc = (s) => String(s || '').replace(/\s*\(p[a-z]?\d{1,3}\)/gi, '').trim();
   function zrob(D, dz) {
     const E = D.E, DB = D.przelicz(dz), S = [], M = new Map(), T = (s) => { if (s === null || s === undefined || s === '') return -1; let i = M.get(s); if (i === undefined) { i = S.push(s) - 1; M.set(s, i); } return i; };
@@ -12,10 +11,10 @@
     for (const v of wsz) {
       const ma = vens.indexOf(v) >= 0, r = ma ? E.analyzeVen(DB, v, dz + PRZOD - 2) : null, ed = /\((ED-\d+)\)/.exec(E.venLabel(DB, v)), G = [], K = [];
       let nr = ''; if (ma) for (const x of DB.byVen[v]) if (x.wagon && !x.predicted) nr = x.wagon; if (!nr && W[v] && W[v].typ === 'COMBO') nr = W[v].nr;
+      // u producenta: lista jest w programie narzędzia (PRODUCENT)
+      const pr = r ? (r.repair && r.repair.producent ? r.repair : null) : (E.PRODUCENT || {})[v]; if (pr) G.push([T(pr.cityPretty), T(pr.station), 0, 0, 6, 17, -1, -1, -1, -1, -1]);
       if (r) {
-        const pr = PRODUCENT[v];
-        if (pr && !DB.byVen[v].some(x => !x.predicted && x.day >= Date.parse(pr.po) / 864e5)) G.push([T(pr.miasto), T(pr.stacja), 0, 0, 6, 17, -1, -1, -1, -1, -1]);
-        else for (const g of r.gaps) {
+        if (!pr) for (const g of r.gaps) {
           if (!g.open && g.end <= od) continue; if (g.start >= dok) continue;
           const dlugo = !g.open && g.dur >= 30 * 60, kind = g.repair && (g.open || dlugo) ? 4 : g.open ? (g.unknownNext ? 5 : 3) : { przystanek: 0, postoj: 1, nocowanie: 2 }[g.kind];
           let start = g.start, fl = (g.startUnknown ? 1 : 0) + (g.endUnknown ? 2 : 0) + (g.estimated || g.depEstimated ? 4 : 0) + (dlugo ? 8 : 0) + (g.arrPredicted ? 32 : 16);

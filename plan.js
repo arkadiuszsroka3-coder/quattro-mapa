@@ -1,7 +1,7 @@
 // Gotowy plan dla mapy: na 10 dni naprzód, dla każdego automatu przejazdy z trasą i godzinami. Liczy go narzędzie (plan.html w tle), mapa tylko rysuje.
 (function () {
   'use strict';
-  const DAY = 1440, DNI = 10, WER = 1, STAT = 6, VM = window.VenMapa;   // STAT: podnieść, gdy zmieni się liczenie statystyk miesiąca (plan policzy się od nowa)
+  const DAY = 1440, DNI = 10, WER = 1, STAT = 7, VM = window.VenMapa;   // STAT: podnieść, gdy zmieni się liczenie statystyk miesiąca (plan policzy się od nowa)
   // mniej punktów: pomijany jest punkt, jeśli bez niego pociąg w żadnej chwili nie przesunie się o więcej niż tol
   function uprosc(P, tol, stale, czas) {
     const zost = new Uint8Array(P.length); zost[0] = zost[P.length - 1] = 1; for (const i of stale) zost[i] = 1;
@@ -62,12 +62,13 @@
     return { od, do: Math.round(Date.parse(H.do) / 864e5), q: top('Q'), l: top('L'), x: ciekawe(C, L, E.firmOf) };
   }
   // firma: serwisanci, magazyny, cała flota Quattro i historia GREX-a do statystyk i ciekawostek na mapie. Mapa i telewizor dostają gotowe wyniki, same tych danych nie czytają.
-  // Z: { hc: historia_ciekawe, prac: rejestr/osobowe_pracownicy, lok: rejestr/wymiana_lokalizacje, nauka: nauka/podsumowanie, pt: nauka/ptaszki }, fl: [[VEN, stan, miasto, dzień ostatniego wpisu]]
+  // Z: { hc: historia_ciekawe, prac: rejestr/osobowe_pracownicy, wyb: rejestr/serwisanci_wybor, lok: rejestr/wymiana_lokalizacje, nauka: nauka/podsumowanie, pt: nauka/ptaszki }, fl: [[VEN, stan, miasto, dzień ostatniego wpisu]]
+  // wyb: w mieście z listą (Kraków: na liście pracowników jest cała produkcja) liczą się tylko wskazane osoby, w innych każdy aktywny serwisant. Wybór robi się w narzędziu: Statystyki → Magazyny i serwisanci.
   const grupa = (v) => { const n = +v; return n <= 15 ? 0 : n <= 29 || (n >= 75 && n <= 122) ? 1 : 2; };   // Pilotaż, REMTRAK, Rozszerzenie
   function firma(D, M, dzis, Z, fl) {
     if (!Z) return null; const E = D.E, dz = (s) => Math.round(Date.parse(String(s).slice(0, 10)) / 864e5), mia = (s) => { const p = M.place(s); return (p && VM.city(p)) || E.prettyCity(s); }, naj = (l, f, n) => l.slice().sort((a, b) => f(b) - f(a)).slice(0, n || 8), H = Z.hc, P = ((Z.prac && Z.prac.lista) || []).filter(p => p.aktywny);
-    const g = [0, 0, 0]; for (const q of fl) g[grupa(q[0])]++;
-    const o = { pr: P.filter(p => p.rola === 'serwisant').map(p => [[p.imie, p.nazwisko].join(' ').trim(), p.lokalizacja]), mag: ((Z.lok && Z.lok.lista) || []).filter(l => l.magazyn).map(l => l.miasto), fl: fl.filter(q => q[1] !== 'j'), g };
+    const g = [0, 0, 0], W = (Z.wyb && Z.wyb.miasta) || {}; for (const q of fl) g[grupa(q[0])]++;
+    const o = { pr: P.filter(p => p.rola === 'serwisant' && (!Array.isArray(W[p.lokalizacja]) || W[p.lokalizacja].indexOf(p.id) >= 0)).map(p => [[p.imie, p.nazwisko].join(' ').trim(), p.lokalizacja]), mag: ((Z.lok && Z.lok.lista) || []).filter(l => l.magazyn).map(l => l.miasto), fl: fl.filter(q => q[1] !== 'j'), g };
     if (Z.nauka && Z.nauka.last7 && Z.nauka.last7.n) o.tr = [Z.nauka.last7.n, Z.nauka.last7.hit, Z.nauka.last7.plan];
     if (Z.pt && Z.pt.log) { const l = Z.pt.log.filter(q => q[0] > dzis - 14); o.pt = [l.reduce((s, q) => s + q[1], 0), l.reduce((s, q) => s + q[2], 0)]; }
     if (H && H.n) {
@@ -92,7 +93,7 @@
       };
       for (const v of dl.q.concat(dl.l)) {
         let r = null; try { r = E.analyzeVen(DB, v, day); } catch (e) { console.warn('VEN ' + v, e); } etyk[v] = E.venLabel(DB, v);
-        if (day === dzis && E.firmOf(v) === 'Q') { const s = r && r.status, g = r && (r.gaps || []).find(q => q.open), la = r && r.lastActual; fl.push([v, s === 'jezdzi' ? 'j' : s === 'wylaczony' ? 'w' : s === 'stoi' ? (r.repair ? r.repair.producent ? 'p' : 'n' : 's') : 'b', g ? g.cityPretty : '', la ? la.day : null]); }
+        if (day === dzis && E.firmOf(v) === 'Q') { const s = r && r.status, g = r && (r.gaps || []).find(q => q.open), wp = (DB.byVen[v] || []).filter(x => !x.predicted).concat((DB.repairByVen && DB.repairByVen[v]) || []).map(x => x.day); fl.push([v, s === 'jezdzi' ? 'j' : s === 'wylaczony' ? 'w' : s === 'stoi' ? (r.repair ? r.repair.producent ? 'p' : 'n' : 's') : 'b', g ? g.cityPretty : '', wp.length ? Math.max(...wp) : null]); }
         if (!(r && r.status === 'jezdzi' && r.timeline.length)) continue;
         const tl = r.timeline.filter(x => x.depAbs !== null && x.arrAbs !== null), od = day * DAY - 90, dok = (day + 1) * DAY + 5; if (!tl.length) { akt.push([v, []]); continue; }
         // tylko to, co potrzebne tego dnia: bieżące, ostatni przed i pierwszy po

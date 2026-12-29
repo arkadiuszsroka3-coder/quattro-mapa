@@ -10,7 +10,7 @@
   const host = { state: { DB: null, tab: 'mapa' }, E: null, plan: null, esc, ls, siec: null, wgrywa: true, oszczednie: false, teraz: D.teraz, wgraj: () => { location.href = './'; }, wyloguj: V.wyloguj, openVen() {}, dziennik: (d) => { V.sb.from('diagnostyka').insert({ dane: Object.assign({ v: moja, plan: !!host.plan }, d) }).then(() => {}, () => {}); } };
   const dzis = () => Math.floor(D.teraz() / DAY);
   // jedno małe zapytanie: czy ktoś coś wgrał
-  async function wersje() { const r = await V.sb.from('dokumenty').select('sciezka,ver').like('sciezka', 'pliki/%'); if (r.error) throw r.error; wers = {}; for (const x of r.data) wers[x.sciezka.slice(6)] = x.ver; }
+  async function wersje() { wers = await V.wersjeDanych(); }
   async function wezPlan() {
     if (!wers.plan) return false; if (planW === wers.plan) return host.plan && dzis() <= planM.do ? 'ten sam' : false;
     let p = null, o = null; for (let i = 0; i < 3 && !o; i++) { if (i) await V.spij(1500); try { p = await V.plik('pliki/plan'); o = p && JSON.parse(p.json); } catch (e) { if (/fetch|network|load failed/i.test(String(e && e.message))) throw e; } }
@@ -27,7 +27,7 @@
   function dokoncz() {
     if (!V.konto || !V.konto.wgrywa || !wers.grex) return;
     if (ramka) { if (Date.now() - proba > 24e4) koniec('blad: za długo'); return; }
-    const inne = !planM || V.zrodla(wers).join() !== planM.zrodla.join(), dzien = !!planM && (planM.od !== dzis() || planM.stat !== window.VenPlan.STAT);
+    const inne = !planM || V.zrodla(wers).join() !== planM.zrodla.join(), dzien = !!planM && (planM.od !== dzis() || planM.stat !== window.VenPlan.STAT || (planM.wyb || '') !== String(wers.serwisanci_wybor || ''));
     if (!inne && !dzien) { brakOd = 0; zle = 0; return; } if (!brakOd) brakOd = Date.now();
     // nowy GREX: najpierw 90 s dla narzędzia, które właśnie go wgrało
     if (Date.now() - brakOd < (inne ? 9e4 : 1e4) || Date.now() - proba < Math.min(6e5, 6e4 * zle)) return;

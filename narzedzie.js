@@ -30,17 +30,18 @@
     try { const w = await V.wersje(); if (w[progNazwa] && w[progNazwa] !== progVer) stary = true; } catch (e) { /* za chwilę */ }
     return stary;
   }
-  const PLAN_STAT = 6;   // ta sama liczba co STAT w plan.js
+  const PLAN_STAT = 7;   // ta sama liczba co STAT w plan.js
   function planStan() {
-    const g = V.znana('pliki/grex'); if (!g) return null;
-    const w = {}; for (const n of ['grex', 'dodatek', 'pamiec', 'dodatek_a']) w[n] = (V.znana('pliki/' + n) || {}).ver; const z = V.zrodla(w).join('|'), p = V.znana('pliki/plan'), m = p && p.dane.meta, d = Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date())) / 864e5;
-    return { kl: z + '|' + d, nowe: !m || m.zrodla.join('|') !== z, dzien: !!m && (m.od !== d || m.stat !== PLAN_STAT), stat: !!m && m.stat !== PLAN_STAT };
+    const g = V.wczytane && V.znana('pliki/grex'); if (!g) return null;   // dopiero gdy wczytane są wszystkie dane
+    const w = {}; for (const n of ['grex', 'dodatek', 'pamiec', 'dodatek_a']) w[n] = (V.znana('pliki/' + n) || {}).ver; const z = V.zrodla(w).join('|'), p = V.znana('pliki/plan'), m = p && p.dane.meta, wyb = String((V.znana('rejestr/serwisanci_wybor') || {}).ver || ''), st = !!m && (m.stat !== PLAN_STAT || (m.wyb || '') !== wyb), d = Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date())) / 864e5;
+    return { kl: z + '|' + d + '|' + wyb, nowe: !m || m.zrodla.join('|') !== z, dzien: st || (!!m && m.od !== d), stat: st };
   }
   function planMapy() {
     // wgranie się nie udało (błąd pliku): komunikat znika
     if (planPokaz && !ramka && wgrane && Date.now() - wgrane > 4000) { const w = (i) => { const x = document.getElementById(i); return !!x && !x.classList.contains('hidden'); }, s = planStan(); if (!w('loading') && s && !s.nowe && (w('error') || Date.now() - wgrane > 6e4)) { planPokaz = false; info(''); } }
     if (ramka) { if (Date.now() - planCzas > 24e4) planKoniec('blad: za długo'); return; }
-    const s = planStan(); if (!s || (!s.nowe && !s.dzien)) return;
+    const s = planStan(); if (!s) return;
+    if (!s.nowe && !s.dzien) { if (planPokaz && !wgrane) { planPokaz = false; info(''); } return; }   // policzył już ktoś inny: komunikat znika
     if (s.kl !== planKl) { planKl = s.kl; planOd = Date.now(); planZle = 0; if (s.nowe || s.stat) { planPokaz = true; info(CZEKAJ, 0, null, true); } return; }
     if (Date.now() - planOd < 8000 || Date.now() - planCzas < Math.min(6e5, 3e4 * (planZle + 1))) return;
     planCzas = Date.now(); ramka = document.createElement('iframe'); ramka.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden'; ramka.setAttribute('aria-hidden', 'true'); ramka.tabIndex = -1; ramka.src = 'plan.html?v=' + Date.now().toString(36); document.body.appendChild(ramka);
