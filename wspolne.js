@@ -86,9 +86,11 @@
       const s = (await sb.auth.getSession()).data.session; if (!s && zapisana()) { V.info('Brak połączenia z internetem. Próbuję ponownie…', true); setTimeout(idz, Math.min(30000, 5000 * ++proba)); return; } if (!s) { V.ekran('log'); $('login').focus(); return; }
       V.info('Wczytuję…');
       try {
-        const k = ok(await sb.from('konta').select('wgrywa,admin,serwis,ogloszenia').eq('user_id', s.user.id).maybeSingle()); if (!k) { V.info('To konto nie ma jeszcze dostępu.', true); return; }
+        const k = ok(await sb.from('konta').select('wgrywa,admin,serwis,ogloszenia,ekran').eq('user_id', s.user.id).maybeSingle()); if (!k) { V.info('To konto nie ma jeszcze dostępu.', true); return; }
         // wspólne konto serwisantów ma osobną aplikację na telefon – tu nic by nie zobaczyło (prawa w bazie)
         if (k.serwis) { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { localStorage.removeItem('quattro-ven'); } V.info('To konto działa tylko w aplikacji na telefon. O adres zapytaj w biurze.', true); return; }
+        // konto telewizora czyta tylko gotowy plan mapy i ma własną stronę: przechodzi tam razem z logowaniem, więc hasła nie wpisuje się drugi raz
+        if (k.ekran) { V.info('Otwieram mapę…'); try { const z = localStorage.getItem('quattro-ven'); if (z) { localStorage.setItem('ekran-tv', z); localStorage.removeItem('quattro-ven'); } } catch (e) { /* zaloguje się tam od nowa */ } location.replace('/tv/'); return; }
         V.konto = k; await dalej(k);
       } catch (e) { console.error(e); V.info(V.blad(e) + ' Próbuję ponownie…', true); setTimeout(idz, Math.min(60000, 5000 * ++proba)); }
     };
